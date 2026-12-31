@@ -1,7 +1,7 @@
 # Local environment and Maps configuration
 .venv/
 .env
-/map_config.json
+/map_config.local.json
 
 # Python caches
 __pycache__/

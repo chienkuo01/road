@@ -156,9 +156,9 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 
 1. 使用 Google 個人帳號申請 Maps Demo Key：https://developers.google.com/maps/demo-key?hl=zh-TW 或在 Google Cloud 啟用 Maps JavaScript API。
 2. 設定金鑰限制，選擇「網站」並加入實際使用的網址，例如 `http://127.0.0.1:1000/*`、`http://localhost:5001/*`。在 API 限制中允許 Maps JavaScript API。需要自動查址時，在相同專案確認[用量與計費](https://developers.google.com/maps/documentation/geocoding/usage-and-billing)，啟用 [Geocoding API](https://console.cloud.google.com/apis/library/geocoding-backend.googleapis.com)，在[目前金鑰的 API 限制](https://console.cloud.google.com/apis/credentials)中同時允許 Geocoding API，保留網站限制。原金鑰授權生效後重新整理頁面即可。
-3. 在專案根目錄建立或編輯本機的 `map_config.json`，填入你的金鑰：
+3. `map_config.json` 是公開範本，請保持欄位空白。第一次設定時，將它複製為同一目錄下的 `map_config.local.json`，只在本機副本填入金鑰。如果已有本機副本，直接編輯即可。沒有金鑰時，仍可查閱事故總覽和行政區資料。
    ```json
-   {"GOOGLE_MAPS_API_KEY": "在引號內填入你的 API Key"}
+   {"GOOGLE_MAPS_API_KEY": ""}
    ```
    或在 PowerShell 使用環境變數（優先於設定檔）：
    ```powershell
@@ -170,6 +170,6 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 ### 金鑰安全
 
 * Google Maps JavaScript API 屬於瀏覽器 API，使用者可以在開發者工具看到金鑰，因此無法保證前端金鑰完全不外流。金鑰不寫入首頁 HTML，只在街道層級由本機 Flask 設定 API 取得；回應使用 no-store。這不是對網站使用者隱藏金鑰的安全機制。
-* 本機設定 `map_config.json` 已列入 `.gitignore`。分享專題或壓縮資料夾時，也應刪除或清空這個檔案，因為 .gitignore 不會自動影響 ZIP。
+* 本機設定 `map_config.local.json` 已列入 `.gitignore`。分享專題或壓縮資料夾時，也應刪除或清空這個檔案，因為 .gitignore 不會自動影響 ZIP。
 * Google Cloud 上同時設定網站與 API 限制、合理的使用配額與監控；帳單通知不能視為硬性支出上限。如果懷疑金鑰遭濫用，撤銷並重新建立受限制的金鑰。不要把伺服器私密金鑰填入瀏覽器設定。
 * 官方安全指引：https://developers.google.com/maps/api-security-best-practices

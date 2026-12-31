@@ -84,17 +84,18 @@ def create_app(db_path=None):
     app = Flask(__name__)
     app.config["DB_PATH"] = Path(db_path or os.getenv("ROADINSIGHT_DB", ROOT / "data" / "roadinsight.db"))
     app.config["DB_TABLE"] = os.getenv("ROADINSIGHT_TABLE")
-    # Local configuration is excluded from version control. The Maps JavaScript
-    # browser key must still reach Google in the browser; HTTP referrer/API
-    # restrictions in Google Cloud are essential.
+    # Prefer an environment override, then the ignored local file. The tracked
+    # template stays blank in Git and remains readable for older installations.
     google_key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
-    if not google_key:
+    for filename in ("map_config.local.json", "map_config.json"):
+        if google_key:
+            break
         try:
-            local = json.loads((ROOT / "map_config.json").read_text(encoding="utf-8-sig"))
-            if isinstance(local, dict) and isinstance(local.get("GOOGLE_MAPS_API_KEY"), str):
-                google_key = local["GOOGLE_MAPS_API_KEY"].strip()
+            config = json.loads((ROOT / filename).read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
-            pass
+            continue
+        if isinstance(config, dict) and isinstance(config.get("GOOGLE_MAPS_API_KEY"), str):
+            google_key = config["GOOGLE_MAPS_API_KEY"].strip()
     app.config["GOOGLE_MAPS_API_KEY"] = google_key
 
 
