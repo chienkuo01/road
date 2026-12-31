@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>路見</title>
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='lujian.svg') }}">
+<title>Road</title>
+{% set icon = url_for('static', filename='brand/road.svg') %}
+<link rel="icon" type="image/svg+xml" href="{{ icon }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
@@ -43,7 +44,9 @@
 {%- endmacro %}
 <div class="app">
   <header class="site-header">
-    <div class="brand">路見</div>
+    <div class="brand" style="--brand-icon:url('{{ icon }}')">
+      <span class="sr-only">Road</span>
+    </div>
     <nav aria-label="網站功能">
       <button class="nav active" id="distribution-mode" data-view="map" aria-current="page">事故分布</button>
       <button class="nav" id="hotspot-mode" data-view="map">事故熱點</button>
@@ -269,7 +272,7 @@
             </div>
           </div>
           <p id="report-map-status" class="status" role="status"></p>
-          <p class="source report-legend"><span>通報位置</span><span>相鄰事件</span><span class="address-key">推估位置</span><span>概略區域</span><span>數字為事件組數</span></p>
+          <p class="source report-legend"><span>通報位置</span><span>相鄰或同向警示</span><span class="address-key">推估位置</span><span>概略區域</span><span>數字為事件組數</span></p>
         </section>
         <section class="panel" id="report-list-panel">
           <h2>最近一小時</h2>
@@ -283,13 +286,20 @@
         <p class="source">查看最新通報時，每分鐘檢查一次<a href="https://data.gov.tw/dataset/15221" target="_blank" rel="noopener">警廣即時路況</a>。警廣不定期發布，通報時間可能晚於事故發生時間。收錄全台 22 縣市，較早時段僅收錄部分縣市。通報不計入首頁 A1、A2 排行。行政界線由內政部國土測繪中心提供。</p>
         <p class="source">查詢與回放採台灣時間，含結束分鐘，最多 24 小時。可點地圖或使用選單選取縣市及行政區。地圖、清單、警示與回放都套用所選地區、道路和事故類型。無法辨識行政區的通報只列在縣市及全台總覽。擷取中斷後可能補收到先前通報，無法保證收錄完整。</p>
         <p class="source" id="report-coverage" hidden></p>
+        <div id="report-checks" role="group" aria-label="各項即時偵測收錄進度" hidden></div>
         <h3>警示條件</h3>
-        <p class="source">15 分鐘內同區、道路、方向及描述相符的通報會標為疑似重複，可展開查看原文。同一縣市 1 小時內有 3 至 4 組事件時提醒，達 5 組或 30 分鐘內有不同事件相距 500 公尺以內時警示。總覽的相鄰事件可跨縣市。選定行政區後，件數及相鄰事件只計算區內通報。資料不足時暫停判定。</p>
+        <p class="source">15 分鐘內疑似同一事故的通報合併為一組。燈號顯示已啟用項目中的最高等級。綠燈為偵測中，黃燈為注意，紅燈為警示。藍燈表示仍有項目在累積資料。</p>
+        <ul class="source">
+          <li>20 分鐘同向路段：同路同方向、每兩組相距不超過 1 公里，2 組注意，3 組以上警示。須有明確道路、方向及可靠座標。</li>
+          <li>30 分鐘相鄰事件：2 組可靠座標相距 500 公尺以內即警示。可跨道路或方向，總覽也可跨縣市。</li>
+          <li>60 分鐘區域件數：同一縣市 3 至 4 組注意，5 組以上警示。選定行政區後只計算區內事件。</li>
+        </ul>
+        <p class="source">每 10 分鐘為一個收錄區段，跨入的首尾區段也計入。各項目收錄完整就獨立啟用。只要成功取得警廣資料，即使沒有新通報也會繼續偵測。擷取失敗時暫停判定並自動重試，成功後自動恢復。歷史查詢與回放只在所選時段完整時判定。</p>
         <h3>地圖標示與定位</h3>
-        <p class="source">灰綠色區域有通報。橘點是警廣提供的位置，紅點是符合相鄰條件的事件。藍點依地址、路口、<a href="https://data.gov.tw/dataset/95016" target="_blank" rel="noopener">國道里程樁</a>或<a href="https://data.gov.tw/dataset/166496" target="_blank" rel="noopener">交流道</a>推估。黃色空心圈只表示所屬行政區或縣市。藍點及空心圈都不參與相鄰判定。</p>
+        <p class="source">灰綠色區域有通報。橘點是警廣提供的位置，紅點是相鄰或同向路段達警示的事件。藍點依地址、路口、<a href="https://data.gov.tw/dataset/95016" target="_blank" rel="noopener">國道里程樁</a>或<a href="https://data.gov.tw/dataset/166496" target="_blank" rel="noopener">交流道</a>推估。黃色空心圈只表示所屬行政區或縣市。藍點及空心圈都不參與距離判定。</p>
         <p class="source">事故類型取自警廣原文。追撞包含追尾和連環追撞。若同時提到追撞和翻覆，兩種篩選都能找到這則通報。只列車數或車種時，依原文歸類。無法辨識的通報歸入「類型未載」。</p>
         <p class="source">清單只標示事故類型，詳細經過請看警廣原文。若原文只提供地點，就不加標籤。</p>
-        <p class="source">全台總覽按縣市分組，放大後依畫面距離合併鄰近的點。數字是事件組數。點數字只看這一組的通報、位置與統計。圈內如有相鄰事件就顯示紅色，其次為藍色推估位置。</p>
+        <p class="source">全台總覽按縣市分組，放大後依畫面距離合併鄰近的點。數字是事件組數。點數字只看這一組的通報、位置與統計。圈內優先顯示紅色警示，其次為藍色推估位置。</p>
         <p class="source">左上角的返回鍵可逐層退回，保留查詢時段和道路類別。「回到全台最新」會清除篩選，顯示最近一小時的通報。</p>
         <p class="source">一般道路包含市區街道、省道及非國道快速道路。無法確認縣市時只列出原文。通報數不代表實際事故總數。</p>
         <p class="source">點開缺少可靠座標的一般道路通報時，會用擷取的地名、門牌或路口向 Google 地圖查詢位置。總覽與備用定位使用<a href="https://data.gov.tw/dataset/177859" target="_blank" rel="noopener">高雄市門牌</a>、<a href="https://data.tainan.gov.tw/Resource/af44f904-2f4c-49b2-aaf8-1a64dce09bd4" target="_blank" rel="noopener">臺南市門牌</a>及全台 A1、A2 歷史地點。推估位置僅供參考。</p>

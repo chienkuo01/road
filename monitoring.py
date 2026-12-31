@@ -20,7 +20,7 @@ from urllib.request import urlopen
 from roadinsight import DATA
 from roadinsight.geography import CITY_NAMES, DISTRICT_NAMES, area_anchor, district_at
 from roadinsight.address_lookup import resolve_reports
-from roadinsight.road_positions import route_position
+from roadinsight.road_positions import ROUTE, route_position
 
 TW = timezone(timedelta(hours=8))
 FEED = "https://rtr.pbs.gov.tw/NMP103_PbsWS/resources/roadData/opendata"
@@ -255,20 +255,89 @@ def read_feed():
 
 
 def distance_m(a, b):
-    if a.get("approx") or b.get("approx"):
+    if any(p.get("approx") or p.get("lat") is None or p.get("lon") is None for p in (a,b)):
         return math.inf
     dy = math.radians(a["lat"] - b["lat"])
     dx = math.radians(a["lon"] - b["lon"]) * math.cos(math.radians((a["lat"] + b["lat"]) / 2))
     return 6371000 * math.hypot(dx, dy)
 
 
+def travel_direction(row):
+    """Require a single explicit direction, never infer it from place names."""
+    field = normalized(row.get("direction"))
+    road = normalized(row.get("road"))
+    note = re.sub(r"\*[^*]*\*", "", normalized(row.get("description")))
+    if re.search(r"雙向|南北向|東西向", field + " " + road + " " + note):
+        return ""
+    directions = set()
+    for value in (field, road, note):
+        # e.g.「屏東下交流道」and「臺北下匝道」do not give the direction.
+        for match in re.finditer(r"[東西南北](?:向|行)|北上|南下|(?:往|向)[東西南北](?=$|[\s.,。]|行駛)", value):
+            token = match[0]
+            directions.add(token[-1] if token[0] in "往向" else token[0])
+    if field in ("東", "西", "南", "北"):
+        directions.add(field)
+    return directions.pop() if len(directions) == 1 else ""
+
+
+def corridor_name(row):
+    if row.get("approx") or row.get("lat") is None or row.get("lon") is None:
+        return ""
+    direction = travel_direction(row)
+    if not direction:
+        return ""
+    road = normalized(row.get("road"))
+    area = place_from_text(road)
+    if area:
+        road = road[3:].lstrip(" -、")[len(area[1]):].strip(" -、")
+    # A county/district alone is not a road. Only use a leading road name
+    # from the description so that an exit or diversion isn't the route.
+    source = road or normalized(row.get("description"))
+    highway = ROUTE.search(road) if road else ROUTE.match(source)
+    provincial = re.search(r"臺\s*(\d{1,3}[甲乙丙丁]?)線", road) if road else re.match(r"臺\s*(\d{1,3}[甲乙丙丁]?)線", source)
+    if highway:
+        number, branch, _ = highway.groups()
+        if not number.isdigit():
+            number = str("〇一二三四五六七八九十".index(number))
+        name = "國道" + number + branch + "號"
+    elif provincial:
+        name = "臺" + provincial[1] + "線"
+    else:
+        street = re.match(r"([\u3400-\u9fff0-9]{1,12}?(?:大道|路|街|橋)(?:[一二三四五六七八九十\d]+段)?)", source)
+        if not street or row.get("city") not in CITY_NAMES:
+            return ""
+        name = row["city"] + street[1]
+    if "高架" in source and "高架" not in name:
+        name += "高架"
+    return f"{name} {direction}向"
+
+
+def link_corridors(rows, items, now=None):
+    """Emit edges, not totals: filters and replay frames can remove endpoints."""
+    groups = defaultdict(list)
+    for row, item in zip(rows, items):  # newest first, already deduplicated
+        if now and now-row["at"] >= timedelta(minutes=20):
+            break
+        name = corridor_name(row)
+        if not name:
+            continue
+        for other, peer in reversed(groups[name]):
+            if other["at"]-row["at"] >= timedelta(minutes=20):
+                break
+            if distance_m(row, other) <= 1000:
+                for a,b in ((item,peer),(peer,item)):
+                    a["corridor"] = name
+                    a.setdefault("corridorPeers", []).append(b["uid"])
+        groups[name].append((row,item))
+
+
 def signature(row):
     comment = normalized(row["description"])
-    direction = re.search(r"[南北東西](?=[向行上下往])", normalized(row.get("direction"))+" "+comment)
+    direction = travel_direction(row)
     km = re.search(r"(\d+(?:\.\d+)?)\s*(?:公里|[kK])",comment)
     cleaned = re.sub(r"\*[^*]*\*","",comment)
     cleaned = re.sub(r"[\W_]|發生|車禍|事故|通知|排除|通報","",cleaned)
-    return (normalized(row["road"]), direction[0] if direction else "",
+    return (normalized(row["road"]), direction,
             float(km[1]) if km else None, cleaned)
 
 
@@ -329,10 +398,10 @@ def display_item(row,nearby,format_time):
     return result
 
 
-def detect(reports, now):
+def detect(reports, now, *, corridor=True, proximity=True, hourly=True):
     recent = sorted((r for r in reports if 0 <= (now-r["at"]).total_seconds() < 3600),
                     key=lambda r:r["at"], reverse=True)
-    half_hour = [r for r in recent if (now-r["at"]).total_seconds()<1800 and not r.get("approx")]
+    half_hour = [r for r in recent if proximity and (now-r["at"]).total_seconds()<1800 and not r.get("approx")]
     nearby, district_nearby = set(), set()
     for a,b in combinations(half_hour,2):
         if distance_m(a,b)<=500:
@@ -341,7 +410,11 @@ def detect(reports, now):
                 district_nearby.update((a["uid"],b["uid"]))
     items = [dict(display_item(r,nearby,"%H:%M"), districtNearby=r["uid"] in district_nearby)
              for r in recent]
-    return report_summary(items, Counter(r["city"] for r in recent))
+    if corridor:
+        link_corridors(recent, items, now)
+    result = report_summary(items, Counter(r["city"] for r in recent))
+    result["burst"] = hourly and result["burst"]
+    return result
 
 
 def report_summary(items, peaks):
@@ -537,6 +610,7 @@ def analyze_period(rows):
         for related, original in zip(item["related"], row.get("related", ())):
             related["time"] = original["at"].isoformat()
         items.append(item)
+    link_corridors(rows, items)
     return report_summary(items, peaks)
 
 
@@ -558,12 +632,20 @@ class Monitor:
                             error="暫時無法取得警廣通報，稍後會自動重試。")
             start = now-timedelta(hours=1)
             reports = reports_between(db,start,now+timedelta(microseconds=1),accident_db,incident)
-            stats = coverage(db,start,now)
+            windows = {minutes: coverage(db,now-timedelta(minutes=minutes),now)
+                       for minutes in (20,30,60)}
+        # PBS's latest modification can stay unchanged during a quiet period.
+        # Successful polls still cover their slots, even with no new accidents.
         failed = bool(check["error"])
-        stale = failed or not success["latest"] or not -300 <= (now-datetime.fromisoformat(success["latest"])).total_seconds() <= 1200
-        return dict(ok=True, fetched=success["fetched"],latest=success["latest"], coverage=stats, retryAfter=delay,
-                    pending=check_pending(check), stale=stale, failed=failed,
-                    **road_groups([r for r in reports if r["at"]>start],lambda group: detect(group,now)))
+        def analyze(group):
+            return detect(group, now,
+                          corridor=not failed and windows[20]["complete"],
+                          proximity=not failed and windows[30]["complete"],
+                          hourly=not failed and windows[60]["complete"])
+        return dict(ok=True, fetched=success["fetched"],latest=success["latest"],
+                    coverage=windows[60], windows=windows, retryAfter=delay,
+                    pending=check_pending(check), stale=failed, failed=failed,
+                    **road_groups([r for r in reports if r["at"]>start],analyze))
 
 
 def historical_example(conn, city=""):

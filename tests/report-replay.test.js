@@ -5,16 +5,75 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const path=require("node:path");
 const script=fs.readFileSync(path.join(__dirname,"../static/js/report-replay.js"),"utf8");
-const {reportTimeline,reportsAt,scopedReports,reportDetector}=vm.runInNewContext(script+"\n({reportTimeline,reportsAt,scopedReports,reportDetector})");
-test("the live indicator follows detection availability, not alert severity",()=>{
- const sequence=["loading","ok","watch","alert","stale","ok"];
- assert.deepEqual(sequence.map(kind=>reportDetector(kind,false).status),
-   ["checking","running","running","running","paused","running"]);
- assert.equal(reportDetector("stale",false).label,"已暫停");
- assert.equal(reportDetector("alert",false).label,"偵測中");
+const {reportTimeline,reportsAt,scopedReports,reportDetector,reportAvailability,markReportSignals,reportDecision}=
+ vm.runInNewContext(script+"\n({reportTimeline,reportsAt,scopedReports,reportDetector,reportAvailability,markReportSignals,reportDecision})");
+test("the live indicator distinguishes alert severity, incomplete windows and interruptions",()=>{
+ const sequence=["loading","ok","watch","alert","failed","syncing","collecting","partial"];
+ assert.deepEqual(sequence.map(kind=>reportDetector(kind,false).label),
+   ["確認中","偵測中","注意","警示","連線失敗","同步中","累積中","部分偵測"]);
+});
+function ready(minutes){
+ return reportAvailability({windows:Object.fromEntries([20,30,60].map(m=>[m,{
+   complete:m<=minutes,expected:m/10+1,successful:minutes/10+1,legacy:0
+ }]))},false);
+}
+const linked=[1,2,3].map(uid=>({uid,city:"臺中市",district:uid===3?"西區":"北區",corridor:"國道1號 北向",
+ corridorPeers:[1,2,3].filter(id=>id!==uid),nearby:true}));
+function decide(available,items,peak=0){
+ return reportDecision(available,markReportSignals(items,available),{"臺中市":peak});
+}
+test("each full window enables its own rule, and the strongest signal wins",()=>{
+ assert.equal(decide(ready(0),linked,6).kind,"collecting");
+ assert.equal(decide(ready(20),[],6).kind,"partial");
+ assert.equal(decide(ready(20),linked.slice(0,2),6).kind,"watch");
+ assert.equal(decide(ready(20),linked,1).kind,"alert");
+ assert.equal(decide(ready(30),[],6).kind,"partial");
+ const mixed=decide(ready(30),linked.slice(0,2),6);
+ assert.equal(mixed.kind,"alert");
+ assert.equal(mixed.alerts.length,1);
+ assert.equal(mixed.levels.road,"watch");
+ assert.equal(mixed.levels.near,"alert");
+ assert.equal(mixed.levels.hour,undefined);
+ assert.match(mixed.alerts[0],/相鄰/);
+ assert.match(mixed.watches[0],/國道1號 北向/);
+ assert.deepEqual([2,3,4,5].map(n=>decide(ready(60),[],n).kind),["ok","watch","watch","alert"]);
+});
+test("the corridor triple must be mutually close, and all members must be visible",()=>{
+ const chain=linked.map(r=>({...r,corridorPeers:r.corridorPeers.filter(uid=>Math.abs(uid-r.uid)===1)}));
+ assert.equal(decide(ready(20),chain).kind,"watch");
+ const selected=scopedReports({items:linked},"臺中市","北區");
+ assert.equal(decide(ready(20),selected).kind,"watch");
+ assert.equal(decide(ready(20),selected.slice(0,1)).kind,"partial");
+ const replay={events:linked.map(r=>({...r,time:String(r.uid),related:[],hourCount:r.uid})),frames:["1","2","3"]};
+ assert.deepEqual([0,1,2].map(i=>decide(ready(60),reportsAt(replay,i).items).kind),["ok","watch","alert"]);
+});
+test("an old server cannot claim full detection or turn a missing window into a feed error",()=>{
+ const old={ok:true,coverage:{complete:true}};
+ for(const windows of [undefined,null,{20:{complete:true},60:{complete:true}}]){
+  const status=reportAvailability({...old,windows},false);
+  assert.equal(decide(status,linked,7).kind,"outdated");
+  assert.match(status.note,/重新啟動/);
+  assert.equal(reportDetector(status.kind,false).label,"需重啟");
+ }
+ assert.equal(reportAvailability(old,true).kind,"ok");
+});
+test("successful quiet polls keep detection running, and failed polls pause live alerts only",()=>{
+ const full={complete:true};
+ const data={ok:true,coverage:full,windows:{20:full,30:full,60:full},failed:false,
+  latest:"2026-12-31T20:50:00+08:00",fetched:"2026-12-31T21:19:01+08:00"};
+ const active=reportAvailability(data,false);
+ assert.equal(decide(active,[],0).kind,"ok");
+ assert.equal(decide(active,[],4).kind,"watch");
+ assert.equal(decide(active,linked,8).kind,"alert");
+ const offline=reportAvailability({...data,failed:true},false);
+ assert.equal(decide(offline,linked,8).kind,"failed");
+ assert.equal(decide(offline,linked,8).nearby,0);
+ assert.equal(decide(reportAvailability(data,false,true),linked,8).kind,"failed");
+ assert.equal(decide(reportAvailability(data,true,true),linked,8).kind,"alert");
+ assert.equal(decide(reportAvailability({coverage:{complete:false,missing:1}},true),linked,8).kind,"history");
 });
 test("historical results and playback never claim live detection is running",()=>{
- for(const kind of ["loading","ok","watch","alert","stale"]){
+ for(const kind of ["loading","ok","watch","alert","failed"]){
   assert.equal(reportDetector(kind,true).status,"history");
  }
 });

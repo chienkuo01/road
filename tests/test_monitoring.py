@@ -58,24 +58,23 @@ class MonitorTests(unittest.TestCase):
             with closing(m.archive()) as db:
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM polling").fetchone()[0],1)
 
-    def test_stale_feed_recovers_on_next_fresh_minute_without_restart(self):
+    def test_quiet_feed_with_no_accidents_still_counts_as_success(self):
         start=datetime(2026,12,31,0,13,2,tzinfo=m.TW)
         with tempfile.TemporaryDirectory() as tmp, patch.object(m,"ARCHIVE",Path(tmp)/"reports.db"), \
              patch.object(m,"datetime",wraps=datetime) as clock, patch.object(m,"read_feed") as feed:
             monitor=m.Monitor()
+            latest=start-timedelta(hours=3)
+            feed.return_value=latest,[]
             for minutes in range(-60,0,10):
                 clock.now.return_value=start+timedelta(minutes=minutes)
-                feed.return_value=clock.now(),[]
                 m.poll()
             clock.now.return_value=start
-            feed.return_value=start-timedelta(minutes=21),[]
-            old=monitor.current()
-            self.assertTrue(old["coverage"]["complete"] and old["stale"])
-            clock.now.return_value=start+timedelta(minutes=1)
-            feed.return_value=clock.now(),[]
-            fresh=monitor.current()
-            self.assertTrue(fresh["coverage"]["complete"])
-            self.assertFalse(fresh["stale"] or fresh["failed"] or fresh["pending"])
+            result=monitor.current()
+            self.assertTrue(result["ok"] and result["coverage"]["complete"])
+            self.assertFalse(result["stale"] or result["failed"] or result["pending"])
+            self.assertEqual(result["latest"],latest.isoformat())
+            self.assertEqual(result["fetched"],start.isoformat(timespec="microseconds"))
+            self.assertEqual(result["reports"],0)
 
     def test_live_recomputes_alerts_when_events_arrive_and_expire(self):
         start=datetime(2026,12,29,18,12,2,tzinfo=m.TW)

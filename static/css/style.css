@@ -54,11 +54,22 @@ h2{font-size:16px;margin-bottom:10px}
  display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap
 }
 .site-header{gap:8px 48px;min-height:62px;box-shadow:inset 0 -1px var(--quiet)}
-.brand{display:flex;align-items:center;gap:.32em;font-size:21px;letter-spacing:.04em;font-weight:700;white-space:nowrap;color:var(--ink)}
+.brand{
+ display:flex;align-items:center;gap:.3em;font-size:22px;color:var(--ink);flex:none
+}
 .brand::before{
- content:"";width:1.42em;height:1.42em;background:var(--accent);
- -webkit-mask:url("../lujian.svg") center/contain no-repeat;
- mask:url("../lujian.svg") center/contain no-repeat
+ content:"";width:1.52em;height:1.52em;background:#b94320;
+ -webkit-mask:var(--brand-icon) center/contain no-repeat;
+ mask:var(--brand-icon) center/contain no-repeat
+}
+[data-theme=dark] .brand::before{background:#ff9969}
+.brand::after{
+ content:"";width:3.35em;height:1.23em;background:currentColor;
+ -webkit-mask:url("../brand/wordmark.svg") center/contain no-repeat;
+ mask:url("../brand/wordmark.svg") center/contain no-repeat
+}
+@media(forced-colors:active){
+ .brand::before,.brand::after{forced-color-adjust:none;background:CanvasText}
 }
 nav{gap:28px;align-self:stretch;align-items:stretch}
 #theme-toggle{margin-left:auto;display:grid;place-items:center;color:var(--ink);width:36px;height:36px;border-radius:50%;padding:0}
@@ -395,8 +406,31 @@ button.report-row:is(:hover,:focus-visible),.accident-row:is(:hover,:focus-visib
  box-shadow:0 0 0 2px color-mix(in srgb,var(--lamp) 14%,transparent)
 }
 #report-detector::after{content:"";position:absolute;inset:-7px -2px}
-#report-detector[data-status=running]{--lamp:var(--lamp-on);color:var(--ok)}
-#report-detector[data-status=paused]{--lamp:var(--lamp-hold);color:var(--warning)}
+#report-detector[data-status=ok]{--lamp:var(--lamp-on);color:var(--ok)}
+#report-detector[data-status=watch]{--lamp:var(--lamp-hold);color:var(--warning)}
+#report-detector[data-status=alert]{--lamp:var(--alert);color:var(--alert);font-weight:700}
+#report-detector:is([data-status=partial],[data-status=collecting],[data-status=syncing]){
+ --lamp:var(--estimated);color:var(--estimated)
+}
+#report-detector:is([data-status=failed],[data-status=outdated],[data-status=displayError])::before{
+ background:none;box-shadow:inset 0 0 0 2px var(--muted)
+}
+#report-times:not(:empty){
+ display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:12px;
+ color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums
+}
+#report-times time{color:var(--text)}
+#report-checks{margin:12px 0;font-size:13px;font-variant-numeric:tabular-nums}
+#report-checks>div{
+ display:grid;grid-template-columns:1fr auto 3.3em;gap:10px;align-items:center;
+ padding:7px 0;border-bottom:1px solid var(--quiet)
+}
+#report-checks>div>:nth-child(2){color:var(--muted);white-space:nowrap}
+#report-checks strong{color:var(--muted);text-align:right}
+#report-checks [data-status=ok] strong{color:var(--ok)}
+#report-checks [data-status=watch] strong{color:var(--warning)}
+#report-checks [data-status=alert] strong{color:var(--alert)}
+#report-checks [data-status=collecting] strong{color:var(--estimated)}
 #report-detector:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
 .replaying #report-detector{margin-inline-start:.8em}
 #report-source-dialog .source-body p:first-child{font-weight:600;color:var(--ink)}
@@ -432,7 +466,8 @@ button.report-row:is(:hover,:focus-visible),.accident-row:is(:hover,:focus-visib
 #risk-view{--notice-space:0px}
 #risk-view:has(#live-state:not(:empty):not([data-kind=ok])){--notice-space:30px}
 .monitor-state[data-kind=alert]{color:var(--alert);font-weight:600}
-.monitor-state[data-kind=watch]{color:var(--warning)}
+.monitor-state>span{display:inline-block;margin-left:.9em;color:var(--muted);font-weight:400}
+.monitor-state:is([data-kind=watch],[data-kind=failed],[data-kind=outdated],[data-kind=displayError]){color:var(--warning)}
 .monitor-state[data-kind=ok]{color:var(--ok)}
 .monitor-metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
 .monitor-metrics>div{display:flex;flex-direction:column;gap:1px;font-size:13px;color:var(--muted)}
@@ -750,5 +785,7 @@ summary{font-weight:400}
  #theme-toggle{width:30px}
 }
 @media(max-width:346px){
+ .brand{font-size:14px}
+ nav{gap:7px}
  #hotspot-density{display:none}
 }

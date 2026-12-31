@@ -39,9 +39,14 @@
  listToggle.before(sourceButton);
  // Keep the original links and help text, separate from the changing map legend.
  const reportStatus=text("","p"),detectorDetail=text("","p");
- const coverage=$("report-coverage");
+ const reportTimes=text("");
+ reportTimes.id="report-times";
+ // An older running server can still supply a cached page without this panel.
+ const coverage=$("report-coverage"),checks=$("report-checks")||text("");
+ checks.id="report-checks";
+ checks.hidden=true;
  sourceBody.append(view.querySelector(".monitor-metrics"),...source.querySelectorAll(":scope > :not(summary)"));
- sourceBody.prepend(detectorDetail,coverage,reportStatus);
+ sourceBody.prepend(detectorDetail,coverage,reportStatus,reportTimes,checks);
  function placeHistory(){
   if(mobilePanels.matches)sourceBody.querySelector(".monitor-metrics").after(historyPanel);
   else view.append(historyPanel);
@@ -277,7 +282,7 @@
   view.classList.toggle("report-range",!!range||filters.length>0||!!selectedCity);
   view.classList.toggle("at-home",!searching&&!selectedCity&&!selectedRoad&&!incidentSelect.value);
   const data=searching?periodResult:lastResult;
-  const partial=!data||!!coverageProblem(data);
+  const partial=!data||!reportAvailability(data,searching,liveError).hour;
   const group=key=>key?data?.byRoad?.[key]:data;
   let items;
   const shownCount=items=>items&&(!partial||items.length)?rawCount(items):"—";
@@ -295,9 +300,7 @@
    const high=searching?Math.max(0,...items.map(r=>r.hourCount)):items.length;
    peaks={[selectedCity]:high};
   }
-  const peak=selectedCity?(peaks[selectedCity]||0):subset.peak;
-  const alertCities=Object.keys(peaks).filter(city=>(!selectedCity||selectedCity===city)&&peaks[city]>=5);
-  render({...data,items,peaks,peak,burst:peak>=5,alertCities,emptyPlayback},refreshOnly);
+  render({...data,items,peaks,emptyPlayback},refreshOnly);
  }
 
  function shadeReports(items){
@@ -370,10 +373,10 @@
   google_door:"Google 門牌定位",google_cross:"Google 路口定位",google_lane:"Google 巷道附近",google_bridge:"Google 橋梁附近"};
  const estimated=item=>item.approx&&item.anchor&&!["city","district"].includes(item.anchor.level);
  function reportText(item,popup=false){
-  const nearby=item.nearby&&!displayed.insufficient;
   const place=popup&&item.approx&&item.anchor?locationLabels[item.anchor.level]:"";
   const location=(item.city||"")+(item.district||"");
-  const tags=[roadLabels[item.kind],place,nearby?"相鄰事件":""].filter(Boolean);
+  const sameWay=item.corridorLevel?item.corridor+(item.corridorLevel>=3?" · 同向警示":" · 同向注意"):"";
+  const tags=[roadLabels[item.kind],place,sameWay,item.nearby?"相鄰事件":""].filter(Boolean);
   const title=[item.at,location,...tags].filter(Boolean).join("　");
   const detail=[item.road,item.description].filter(Boolean).join("　")||"未提供路況說明";
   return {title,detail,location,tags};
@@ -426,7 +429,7 @@
   }
   return groups.map(({position,items,pixel})=>{
    const multi=items.length>1,approx=items.every(r=>r.approx&&!estimated(r));
-   const nearby=!displayed.insufficient&&items.some(r=>r.nearby);
+   const nearby=items.some(r=>r.nearby||r.corridorLevel>=3);
    const byAddress=items.some(estimated);
    const name=onStreet?"":items[0].city+(boundaryDetail?items[0].district||"":"")+" ";
    const samePoint=onStreet&&items.every(i=>{
@@ -458,9 +461,10 @@
     L.polyline([position,target],{color:roadTheme.colors.ink,weight:1.5,interactive:false}).addTo(markers);
    }
    const icon=L.divIcon({className,iconSize:[size,size],html:multi?String(items.length):""});
-   const marker=L.marker(target,{icon,title:label,riseOnHover:true,reportCity:items[0].city}).addTo(markers);
-   marker.getElement().setAttribute("aria-label",label);
-   marker.on("click",()=>locateReports(items));
+   // The first zoom can finish before Leaflet mounts the marker group.
+   const marker=L.marker(target,{icon,title:label,riseOnHover:true,reportCity:items[0].city});
+   marker.on("add",()=>marker.getElement().setAttribute("aria-label",label));
+   marker.on("click",()=>locateReports(items)).addTo(markers);
   }
   drawRegionNames();
  }
@@ -578,14 +582,22 @@
  }
  function updateDetector(kind){
   const {status,label,description}=reportDetector(kind,searching||frame>=0);
-  const reason=coverage.hidden?"":coverage.textContent;
-  const timestamp=!searching&&lastResult?.latest?"警廣更新 "+clock(lastResult.latest):"";
-  detectorDetail.textContent=description+(timestamp?" · "+timestamp:"");
+  const reason=kind==="loading"||coverage.hidden?"":coverage.textContent;
+  detectorDetail.textContent=description;
+  reportTimes.replaceChildren();
+  if(!searching&&frame<0&&lastResult&&kind!=="loading"){
+   for(const [name,value] of [["上次成功取得資料",lastResult.fetched],["警廣最後修改紀錄",lastResult.latest]]){
+    if(!Number.isFinite(Date.parse(value)))continue;
+    const stamp=text(clock(value),"time");
+    stamp.dateTime=value;
+    reportTimes.append(text(name,"span"),stamp);
+   }
+  }
   detector.title=[description,reason].filter(Boolean).join("。");
+  detector.setAttribute("aria-label",detector.title+"，查看通報統計與說明");
   if(detector.dataset.status===status)return;
   detector.dataset.status=status;
   detector.textContent=label;
-  detector.setAttribute("aria-label",description+"，查看通報統計與說明");
  }
  function state(message,kind,detail=message){
   updateDetector(kind);
@@ -593,63 +605,70 @@
   $("live-state").textContent=message;
   $("live-state").dataset.kind=kind;
  }
- function coverageProblem(data){
-  const c=data.coverage;
-  if(!searching){
-   if(data.failed||liveError)return "警廣連線失敗";
-   if(data.stale)return "警廣資料時間異常或已逾 20 分鐘";
-   if(data.pending&&!c?.complete)return "正在同步警廣資料";
-  }
-  if(!c||!c.successful)return "查詢時段沒有成功擷取紀錄";
-  if(c.missing)return "缺少 "+c.missing+" 次擷取，首個空檔 "+clock(c.first_gap);
-  if(c.legacy)return "包含全台收錄前的時段";
-  return "";
+ function showChecks(data,levels){
+  checks.hidden=searching||!hasReportWindows(data);
+  if(checks.hidden)return;
+  const rows=[[20,"同向路段","road"],[30,"相鄰事件","near"],[60,"區域件數","hour"]];
+  checks.replaceChildren(...rows.map(([minutes,name,key])=>{
+   const c=data.windows[minutes],active=data.available[key];
+   const row=text("","div");
+   const progress=(c.successful-(c.legacy||0))+" / "+c.expected+" 段";
+   const paused=data.available.kind==="failed";
+   const status=active?(levels[key]||"ok"):paused?"paused":"collecting";
+   row.dataset.status=status;
+   const label=status==="paused"?"暫停":reportDetector(status,false).label;
+   row.append(text(name+" · "+minutes+" 分鐘"),text(progress),text(label,"strong"));
+   return row;
+  }));
  }
  function drawMetrics(items,focus){
   const data=displayed;
   const replaying=frame>=0;
-  const problem=data.problem;
+  const {available,insufficient}=data;
   const count=rawCount(items);
   const districts=new Set(items.filter(i=>i.district).map(i=>i.city+i.district)).size;
-  const nearby=items.filter(i=>i.nearby).length;
   const city=focus?.city||selectedCity;
   $("report-scope").textContent=focus?.name||selectedCity+selectedDistrict||"全台灣";
-  const peak=city&&data.peaks?data.peaks[city]||0:data.peak;
-  const alerts=(data.alertCities||[]).filter(name=>!city||name===city).map(name=>name+selectedDistrict);
+  const counts=city?{[city+selectedDistrict]:data.peaks[city]||0}:data.peaks;
+  const {kind,alerts,watches,nearby,levels}=reportDecision(available,items,counts);
   $("report-roads").classList.toggle("focused",!!focus);
   labels[0].textContent=focus?"所選通報":replaying?"回放累計通報":searching?"時段通報總數":"近 60 分鐘通報";
-  $("live-count").textContent=(problem&&!count)?"—":count+" 則";
-  $("report-total").textContent=problem&&!count?"":count+" 則";
-  $("live-events").textContent=problem&&!count?"—":items.length+" 組";
-  $("live-areas").textContent=problem&&!count?"—":districts+" 區";
-  $("live-nearby").textContent=problem?"—":nearby+" 組";
-  const flags=[];
-  if(alerts.length)flags.push(alerts.join("、")+"一小時內達 5 組");
-  if(nearby)flags.push(nearby+" 組相鄰事件");
-  const peakLabel=(city+selectedDistrict||"單一縣市")+"每小時最高 "+peak+" 組";
-  const summary=searching?"　·　"+peakLabel:"";
-  coverage.hidden=!problem;
-  coverage.textContent=problem?problem+(searching?"，暫停警示判定。":"。資料恢復後會自動繼續偵測。"):"";
-  if(problem)state("","stale");
-  else if(flags.length){
-   const warning=(replaying?"回放警示":searching?"時段警示":"即時警示")+"　"+flags.join(" · ");
-   state(warning,"alert",warning+summary);
-  }
-  else if(peak>=3)state("注意 · "+peakLabel,"watch");
-  else state("未達警示門檻"+summary,"ok");
+  $("live-count").textContent=(insufficient&&!count)?"—":count+" 則";
+  $("report-total").textContent=insufficient&&!count?"":count+" 則";
+  $("live-events").textContent=insufficient&&!count?"—":items.length+" 組";
+  $("live-areas").textContent=insufficient&&!count?"—":districts+" 區";
+  $("live-nearby").textContent=available.near?nearby+" 組":"—";
+  const peak=Math.max(0,...Object.values(counts));
+  const summary=searching&&available.hour?(city+selectedDistrict||"單一縣市")+"每小時最高 "+peak+" 組":"";
+  coverage.hidden=!available.note;
+  coverage.textContent=available.note;
+  showChecks(data,levels);
+  const signals=[...alerts,...watches];
+  if(signals.length){
+   const prefix=(replaying?"回放":searching?"時段":"")+(alerts.length?"警示":"注意");
+   const rest=signals.length>1?"，另有 "+(signals.length-1)+" 項":"";
+   const short=prefix+" · "+signals[0]+rest;
+   const details=[alerts.length&&"警示 · "+alerts.join("、"),watches.length&&"注意 · "+watches.join("、"),summary];
+   state(short,kind,details.filter(Boolean).join("。"));
+   if(available.note)$("live-state").append(" ",text(available.note,"span"));
+  }else if(available.note){
+   const active=[available.road&&"同向",available.near&&"相鄰",available.hour&&"區域件數"].filter(Boolean);
+   const message=active.length?active.join("、")+"偵測中　·　"+available.note:available.note;
+   state(message,kind,active.length?"已啟用的項目未達警示門檻":"");
+  }else state(["未達警示門檻",summary].filter(Boolean).join("　·　"),"ok");
  }
  function render(data,refreshOnly=false){
-  const problem=coverageProblem(data);
+  const available=reportAvailability(data,searching,liveError);
   if(frame>=0){
    clockLine.textContent="";
    info.textContent=clock(replay.frames[frame])+"　·　"+(frame+1)+" / "+replay.frames.length;
    progress.setAttribute("aria-valuetext",clock(replay.frames[frame]));
   }else{
-   clockLine.textContent=!searching&&data.latest?"警廣更新 "+clock(data.latest):"";
+   clockLine.textContent=!searching&&data.fetched?"上次成功取得資料 "+clock(data.fetched):"";
    info.textContent="";
    countdown();
   }
-  const result={...data,problem,insufficient:!!problem};
+  const result={...data,available,insufficient:!available.hour,items:markReportSignals(data.items,available)};
   // A new feed timestamp often means only unrelated roadworks changed.
   // Leave the current popup, expanded rows and map intact on identical results.
   if(refreshOnly&&displayed&&displayed.insufficient===result.insufficient&&
@@ -735,7 +754,8 @@
   markers?.clearLayers();shadeReports([]);street.update([]);
   $("live-list").replaceChildren();$("live-list").scrollTop=0;
   listTitle.textContent=searching?"查詢結果":"最近一小時";
-  $("report-coverage").hidden=true;
+  coverage.hidden=true;
+  checks.hidden=true;
   $("report-roads").classList.remove("focused");
   for(const key of ["live-count","live-events","live-areas","live-nearby"])$(key).textContent="—";
   $("report-total").textContent="";
@@ -827,6 +847,15 @@
   fitReports();renderSelection(playRequested);
  }
  query.addEventListener("input",()=>$("report-end").setCustomValidity(""));
+ function renderLive(refreshOnly){
+  try{
+   renderSelection(false,refreshOnly);
+  }catch(error){
+   console.error("無法顯示通報資料",error);
+   coverage.hidden=checks.hidden=true;
+   state("通報畫面更新失敗，請重新整理網頁。","displayError");
+  }
+ }
  async function update(cached=false){
   const incident=incidentSelect.value;
   if(!visible()||liveRequest?.incident===incident||searching||frame>=0)return;
@@ -840,18 +869,24 @@
    if(liveRequest!==request)return;
    if(!response.ok||!Number.isFinite(data.retryAfter))throw Error("無法確認下次檢查時間");
    nextPoll=Date.now()+1000*data.retryAfter;
-   if(!data.ok&&(data.pending||(cached&&data.retryAfter===0)))return;
+   if(!data.ok&&data.pending){
+    if(!searching&&frame<0)state("正在同步警廣資料","syncing");
+    return;
+   }
+   if(!data.ok&&cached&&data.retryAfter===0)return;
    if(!data.ok)throw Error(data.error);
    lastResult={...data,incident};liveError=false;
-   if(frame<0&&!searching)renderSelection(false,true);
+   if(frame<0&&!searching)renderLive(true);
   }catch{
    if(liveRequest!==request)return;
    nextPoll=Date.now()+15000;
    liveError=true;
    if(frame>=0||searching)return;
-   if(lastResult)renderSelection();
-   state("警廣通報暫時無法更新，已暫停判定。稍後會自動重試。","stale");
-   if(!lastResult)$("live-list").textContent="目前無可用資料。";
+   if(lastResult)renderLive(false);
+   else{
+    state("警廣通報暫時無法更新，已暫停判定。稍後會自動重試。","failed");
+    $("live-list").textContent="目前無可用資料。";
+   }
   }finally{
    if(liveRequest===request){
     liveRequest=null;refresh.disabled=false;refresh.textContent="更新";countdown();

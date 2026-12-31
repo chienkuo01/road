@@ -82,6 +82,9 @@ def get_schema(conn, table_name=None):
 
 def create_app(db_path=None):
     app = Flask(__name__)
+    # Static files change on disk while the local server is running. Recheck
+    # the corresponding template too, without enabling Flask's debugger.
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
     app.config["DB_PATH"] = Path(db_path or os.getenv("ROADINSIGHT_DB", ROOT / "data" / "roadinsight.db"))
     app.config["DB_TABLE"] = os.getenv("ROADINSIGHT_TABLE")
     # Prefer an environment override, then the ignored local file. The tracked
@@ -145,9 +148,12 @@ def create_app(db_path=None):
 
     @app.get("/")
     def home():
-        return render_template("index.html", google_enabled=bool(app.config["GOOGLE_MAPS_API_KEY"]),
-                               hotspot_radius=RADIUS, radius_range=RADIUS_RANGE, minimum_range=MINIMUM_RANGE,
-                               cities=CITY_NAMES, districts=DISTRICT_NAMES, incidents=INCIDENT_FILTERS)
+        response = app.make_response(render_template(
+            "index.html", google_enabled=bool(app.config["GOOGLE_MAPS_API_KEY"]),
+            hotspot_radius=RADIUS, radius_range=RADIUS_RANGE, minimum_range=MINIMUM_RANGE,
+            cities=CITY_NAMES, districts=DISTRICT_NAMES, incidents=INCIDENT_FILTERS))
+        response.cache_control.no_store = True
+        return response
 
     monitor = Monitor()
 

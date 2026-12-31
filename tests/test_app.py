@@ -20,6 +20,23 @@ class ApiTests(unittest.TestCase):
         self.client = create_app(self.db).test_client()
     def tearDown(self):
         self.tmp.cleanup()
+    def test_road_logo_and_favicon(self):
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("<title>Road</title>", html)
+        icon = "/static/brand/road.svg"
+        self.assertEqual(html.count(icon), 2)
+        with self.client.get(icon) as response:
+            self.assertEqual(response.mimetype, "image/svg+xml")
+    def test_open_server_picks_up_new_page_without_debug_mode(self):
+        from jinja2 import DictLoader
+        app = self.client.application
+        templates = {"index.html": "old page"}
+        app.jinja_loader = DictLoader(templates)
+        first = self.client.get("/")
+        self.assertTrue(first.cache_control.no_store)
+        self.assertEqual(first.get_data(as_text=True), "old page")
+        templates["index.html"] = "new detector"
+        self.assertEqual(self.client.get("/").get_data(as_text=True), "new detector")
     def test_map_city_menus_follow_the_same_order(self):
         html=self.client.get("/").get_data(as_text=True)
         expected=[("", "全台灣")]+[(name,name) for name in CITY_NAMES]
