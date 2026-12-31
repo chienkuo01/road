@@ -9,11 +9,11 @@ from threading import Lock, Thread
 from flask import Flask, jsonify, render_template, request, send_file
 from datetime import datetime, timedelta
 from monitoring import INCIDENT_FILTERS, Monitor, TW, build_replay, historical_example, query_reports
-from geography import CITY_NAMES, DISTRICT_NAMES
-from hotspots import MINIMUM_RANGE, PERIODS, RADIUS, RADIUS_RANGE, area_hotspots
-from official_data import CHECK_HOURS
+from roadinsight import ROOT
+from roadinsight.geography import CITY_NAMES, DISTRICT_NAMES
+from roadinsight.hotspots import MINIMUM_RANGE, PERIODS, RADIUS, RADIUS_RANGE, area_hotspots
+from official_data import CHECK_HOURS, DB, ensure_database
 
-ROOT = Path(__file__).resolve().parent
 
 def has_location_flags(conn):
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='location_flags'").fetchone() is not None
@@ -101,7 +101,7 @@ def create_app(db_path=None):
     def connect():
         path = app.config["DB_PATH"].resolve()
         if not path.is_file():
-            raise FileNotFoundError("尚未找到 data/roadinsight.db，請將整理好的資料庫複製到 data 資料夾。")
+            raise FileNotFoundError("找不到事故資料庫，請確認資料庫路徑及網路連線後重新啟動網站。")
         conn = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         return conn
@@ -637,6 +637,23 @@ def create_app(db_path=None):
 
     return app
 
+def initialize_data(app):
+    if app.config["DB_PATH"].resolve() != DB.resolve():
+        return
+    from roadinsight.address_lookup import DOORS
+    if not DOORS.is_file() or not DOORS.stat().st_size:
+        try:
+            from tools.build_doorplates import ensure_doorplates
+            ensure_doorplates()
+        except Exception as exc:
+            app.logger.warning("門牌庫暫時無法建立，沿用歷史地點比對。%s", exc)
+    try:
+        ensure_database()
+    except Exception as exc:
+        app.logger.error("事故庫建立失敗，警廣仍可使用。請檢查網路後重新啟動。%s", exc)
+
+
 app = create_app()
 if __name__ == "__main__":
+    initialize_data(app)
     app.run(host="127.0.0.1", port=1000, debug=False)

@@ -9,14 +9,15 @@ import csv
 import json
 import sqlite3
 import sys
+import tempfile
 from contextlib import closing
 from pathlib import Path
 
 from pyproj import Transformer
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from address_lookup import DOORS, HOUSE, clean, house_id
-from geography import GEO
+from roadinsight.address_lookup import DOORS, HOUSE, clean, house_id
+from roadinsight.geography import GEO
 
 
 def load_csv(db,path):
@@ -48,8 +49,27 @@ def load_csv(db,path):
                 yield city,street,district,house_id(match),round(lat,6),round(lon,6)
 
 
-def build(paths):
-    tmp=DOORS.with_suffix(".building.db")
+def ensure_doorplates():
+    if DOORS.is_file() and DOORS.stat().st_size:
+        return
+    from official_data import fetch
+    urls = {
+        "Kaohsiung.csv": "https://data.kcg.gov.tw/File/directDownload/dd664f27-ddce-4721-88ef-3ece67308d77",
+        "Tainan.csv": "https://data.tainan.gov.tw/File/DirectDownload/af44f904-2f4c-49b2-aaf8-1a64dce09bd4",
+    }
+    DOORS.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=DOORS.parent, prefix="incoming-") as folder:
+        paths = []
+        for name, url in urls.items():
+            print("正在下載門牌資料", name, flush=True)
+            path = Path(folder) / name
+            path.write_bytes(fetch(url, 200*1024*1024))
+            paths.append(path)
+        build(paths, Path(folder) / DOORS.name)
+
+
+def build(paths, tmp=None):
+    tmp = tmp or DOORS.with_suffix(".building.db")
     if tmp.exists():
         raise FileExistsError(tmp)
     with closing(sqlite3.connect(tmp)) as db, db:

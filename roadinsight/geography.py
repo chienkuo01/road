@@ -3,10 +3,10 @@ from collections import defaultdict
 from contextlib import closing
 from functools import lru_cache
 import json
-from pathlib import Path
 import sqlite3
 
-ROOT = Path(__file__).resolve().parent
+from roadinsight import ROOT
+
 GEO = ROOT / "static" / "data"
 DISTRICT_NAMES = json.loads((GEO / "district-names.json").read_text(encoding="utf-8"))
 CITY_NAMES = ("臺北市","新北市","基隆市","桃園市","新竹市","新竹縣","苗栗縣","臺中市","彰化縣",
@@ -134,7 +134,7 @@ def audit_locations(conn):
                 continue
             yield uid,city,district,category,reason,"".join(area or ()),n
     conn.executemany("INSERT INTO location_flags VALUES(?,?,?,?,?,?,?)", flagged())
-    from address_lookup import match_accident_locations
+    from roadinsight.address_lookup import match_accident_locations
     match_accident_locations(conn)
     return dict(conn.execute("SELECT reason,COUNT(*) FROM location_flags GROUP BY reason"))
 

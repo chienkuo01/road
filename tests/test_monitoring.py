@@ -331,7 +331,7 @@ class MonitorTests(unittest.TestCase):
             self.assertEqual(m.coverage(db,start,end)["missing"],1)
 
     def test_audit_keeps_original_records(self):
-        from geography import audit_locations
+        from roadinsight.geography import audit_locations
         with closing(sqlite3.connect(":memory:")) as db:
             db.execute("CREATE TABLE accidents(accident_id TEXT,city TEXT,district TEXT,category TEXT,"
                        "longitude REAL,latitude REAL,road_type TEXT,location TEXT)")

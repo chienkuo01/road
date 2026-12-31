@@ -8,9 +8,9 @@ import unittest
 import monitoring
 from app import create_app
 from build_database import CREATE
-from address_lookup import accident_address
-from geography import audit_locations, district_at
-from road_positions import route_position
+from roadinsight.address_lookup import accident_address
+from roadinsight.geography import audit_locations, district_at
+from roadinsight.road_positions import route_position
 
 
 class PositionTests(unittest.TestCase):

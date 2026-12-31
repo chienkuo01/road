@@ -18,8 +18,8 @@ from urllib.request import Request, urlopen
 
 from build_database import REQUIRED, build, clean, date_value, read_source
 
-ROOT = Path(__file__).resolve().parent
-DATA = ROOT / "data"
+from roadinsight import DATA, ROOT
+
 CACHE = DATA / "official"
 DB = DATA / "roadinsight.db"
 STATUS = DATA / "update-status.json"
@@ -33,7 +33,7 @@ RESOURCE = re.compile(r"https://opdadm\.moi\.gov\.tw/api/v1/no-auth/resource/api
 
 def fetch(url, limit):
     context = ssl.create_default_context()
-    if url.startswith("https://opdadm.moi.gov.tw/"):
+    if url.startswith(("https://opdadm.moi.gov.tw/", "https://data.kcg.gov.tw/", "https://data.tainan.gov.tw/", "https://data.gov.tw/")):
         # This server's issuer lacks a subject key identifier. Keep CA and hostname checks.
         context.verify_flags &= ~ssl.VERIFY_X509_STRICT
     for attempt in range(3):
@@ -79,18 +79,38 @@ def catalog(category, *, as_csv=False):
     return entries
 
 
+def cache_path(item):
+    path = (CACHE / item["file"]).resolve()
+    root = CACHE.resolve()
+    if path.parent not in (root, root / "A1", root / "A2"):
+        raise ValueError("無效的快取路徑")
+    return path
+
+
+def snapshot_path(name, digest, content):
+    # Keep distinct revisions so a rejected download cannot replace a good file.
+    if name.endswith(".json"):
+        date = latest_date(json.loads(content)["result"]["records"])
+        path = CACHE / "A1" / f"A1_{date}_{digest[:12]}.json"
+    else:
+        year = int(name[:3]) + 1911
+        path = CACHE / "A2" / f"A2_{year}-{name[-6:-4]}_{digest[:12]}.zip"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def download(name, entry, previous, *, recheck=False):
     CACHE.mkdir(exist_ok=True, parents=True)
-    cached = CACHE / previous.get("file", "missing")
+    cached = cache_path(previous) if previous else None
     if (not recheck and previous.get("version") == entry["version"] and entry["version"]
-            and previous.get("url") == entry["url"] and cached.is_file()
-            and cached.parent == CACHE and hashlib.sha256(cached.read_bytes()).hexdigest() == previous["hash"]):
+            and previous.get("url") == entry["url"] and cached and cached.is_file()
+            and hashlib.sha256(cached.read_bytes()).hexdigest() == previous["hash"]):
         return previous
     content = fetch(entry["url"], 100*1024*1024)
     digest = hashlib.sha256(content).hexdigest()
-    target = CACHE / (digest + Path(name).suffix)
+    target = snapshot_path(name, digest, content)
     if target.is_file() and target.read_bytes() == content:
-        return dict(entry, file=target.name, hash=digest)
+        return dict(entry, file=target.relative_to(CACHE).as_posix(), hash=digest)
     part = target.with_suffix(".part")
     part.write_bytes(content)
     if name.endswith(".json"):
@@ -103,7 +123,7 @@ def download(name, entry, previous, *, recheck=False):
                 raise ValueError(f"{name} ZIP 內容異常")
     part.replace(target)
     print("Downloaded", name, len(content), flush=True)
-    return dict(entry, file=target.name, hash=digest)
+    return dict(entry, file=target.relative_to(CACHE).as_posix(), hash=digest)
 
 
 def collect(previous, *, checks=None):
@@ -152,7 +172,7 @@ def csv_snapshot(content, category, name):
 
 def choose_latest(current, category, name):
     """Use at most one whole snapshot. A missing secondary feed must not block JSON."""
-    js = read_source(CACHE / current[name]["file"])["result"]["records"]
+    js = read_source(cache_path(current[name]))["result"]["records"]
     through = latest_date(js)
     fields = set(js[0])
     del js
@@ -178,12 +198,12 @@ def choose_latest(current, category, name):
                     archive.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED)
                 payload = buf.getvalue()
             digest = hashlib.sha256(payload).hexdigest()
-            target = CACHE / (digest + Path(csv_name).suffix)
+            target = snapshot_path(csv_name, digest, payload)
             if not target.is_file() or target.read_bytes() != payload:
                 part = target.with_suffix(".part")
                 part.write_bytes(payload)
                 part.replace(target)
-            current[csv_name] = dict(entry, file=target.name, hash=digest, format="CSV")
+            current[csv_name] = dict(entry, file=target.relative_to(CACHE).as_posix(), hash=digest, format="CSV")
         return {"json": through, "csv": offered}
     except (OSError, ValueError, KeyError, TypeError, csv.Error, zipfile.BadZipFile) as exc:
         print(category, "CSV check failed", str(exc)[:160], flush=True)
@@ -211,13 +231,13 @@ def retain_newer_files(current, previous):
         old, new = previous.get(name), current.get(name)
         if not old or not new or old["hash"] == new["hash"]:
             continue
-        rows = read_source(CACHE / new["file"])["result"]["records"]
+        rows = read_source(cache_path(new))["result"]["records"]
         offered = latest_date(rows)
         del rows
         if offered >= last:
             continue
-        source = CACHE / old["file"]
-        if source.parent != CACHE or hashlib.sha256(source.read_bytes()).hexdigest() != old["hash"]:
+        source = cache_path(old)
+        if hashlib.sha256(source.read_bytes()).hexdigest() != old["hash"]:
             raise ValueError(f"{name} 原始快取校驗失敗，保留原資料庫")
         current[name] = old
         retained.setdefault(category, []).append({"filename": name, "offered": offered, "kept": last})
@@ -228,16 +248,18 @@ def prepare(manifest, old, folder):
     # A1 uses a stable filename. Keep prior years when its annual file rolls over.
     name = "NPA_TMA1_JSON.json"
     def year(item):
-        rows = read_source(CACHE / item["file"])["result"]["records"]
+        rows = read_source(cache_path(item))["result"]["records"]
         return int(str(rows[0]["發生日期"])[:4])
-    if name in old and manifest[name]["hash"] != old[name]["hash"]:
+    if (name in old and manifest[name]["hash"] != old[name]["hash"]
+            and cache_path(old[name]).is_file()
+            and hashlib.sha256(cache_path(old[name]).read_bytes()).hexdigest() == old[name]["hash"]):
         old_year = year(old[name])
         if year(manifest[name]) > old_year:
             manifest[f"{old_year}_{name}"] = old[name]
     for filename, item in manifest.items():
-        source = CACHE / item["file"]
-        if Path(filename).name != filename or source.parent != CACHE:
-            raise ValueError("無效的快取路徑")
+        source = cache_path(item)
+        if Path(filename).name != filename or hashlib.sha256(source.read_bytes()).hexdigest() != item["hash"]:
+            raise ValueError(f"{filename} 快取校驗失敗")
         shutil.copyfile(source, folder / filename)
     candidate = folder / DB.name
     audit = build(folder, candidate)
@@ -297,7 +319,7 @@ def update(initial=None, *, force=False):
     CACHE.mkdir(exist_ok=True, parents=True)
     status = load(STATUS)
     now = datetime.now(TW)
-    if not force and not check_due(status, now):
+    if DB.is_file() and not force and not check_due(status, now):
         return
     try:
         old = load(MANIFEST)
@@ -324,6 +346,26 @@ def update(initial=None, *, force=False):
     finally:
         status["checked"] = now.isoformat(timespec="seconds")
         save(STATUS, status)
+
+
+def ensure_database():
+    """Restore a fresh checkout without relying on another PC's schedule status."""
+    if DB.is_file() and DB.stat().st_size:
+        return
+    if DB.is_file():
+        DB.rename(DB.with_suffix(".empty.db"))
+    CACHE.mkdir(parents=True, exist_ok=True)
+    manifest = load(MANIFEST)
+    if ("NPA_TMA1_JSON.json" in manifest and any("_TMA2_" in k for k in manifest)
+            and all(cache_path(i).is_file() and
+                    hashlib.sha256(cache_path(i).read_bytes()).hexdigest() == i["hash"]
+                    for i in manifest.values())):
+        print("正在從本機 A1、A2 快取建立事故資料庫，請稍候…", flush=True)
+        with tempfile.TemporaryDirectory(dir=DATA, prefix="incoming-") as folder:
+            prepare(manifest, manifest, Path(folder))
+    else:
+        print("事故快取不完整，正在向警政署下載 A1、A2…", flush=True)
+        update(force=True)
 
 
 if __name__ == "__main__":

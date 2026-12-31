@@ -5,7 +5,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from app import create_app
-from geography import CITY_NAMES, audit_locations
+from roadinsight.geography import CITY_NAMES, audit_locations
 
 class ApiTests(unittest.TestCase):
     def setUp(self):

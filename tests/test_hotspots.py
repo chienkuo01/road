@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from app import create_app
-from hotspots import EAST, Neighbourhoods, distance2, nearby_name, street_name, trend
+from roadinsight.hotspots import EAST, Neighbourhoods, distance2, nearby_name, street_name, trend
 
 
 class HotspotTests(unittest.TestCase):
@@ -125,7 +125,7 @@ class HotspotTests(unittest.TestCase):
                 if i % 7 == 0:
                     area.add(point, 1000+i)
             counts = area.core_counts(2)
-            with patch("hotspots.np", None):
+            with patch("roadinsight.hotspots.np", None):
                 self.assertEqual(counts, area.core_counts(2))
             exhaustive = {p:sum(len(ids) for q, ids in area.locations.items() if distance2(p, q) <= radius**2)
                           for p in area.locations}

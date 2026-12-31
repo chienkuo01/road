@@ -8,12 +8,33 @@ Flask + SQLite。首頁顯示台灣縣市界線，點擊縣市平滑放大並顯
 
 ## 啟動（Windows / VS Code）
 
-解壓縮，使用 VS Code 開啟 RoadInsight 資料夾，在終端機執行：
-    
+已安裝套件的電腦可以直接雙擊 `start.cmd`，它會優先使用專案的 `.venv`。新電腦請先在專案根目錄開啟終端機執行：
+
     py -m pip install -r requirements.txt
     py app.py
 
-若 py 不存在，改用 python。開啟 http://127.0.0.1:5000 。網站以唯讀方式查詢歷史事故資料庫。請只啟動一個網站程序，避免不同版本共用連接埠。
+若 py 不存在，改用 python。開啟 http://127.0.0.1:1000 。網站以唯讀方式查詢歷史事故資料庫。請只啟動一個網站程序，避免不同版本共用連接埠。
+
+第一次執行 `python app.py` 時，請等終端機顯示網站網址再開啟。缺少門牌庫會自動下載高雄和臺南的公開 CSV，下載失敗仍可啟動。缺少事故庫時會先驗證本機快取，資料齊全即可離線重建，否則向警政署下載。若失敗，請確認網路並重新啟動。已有資料庫時不會因啟動而重新下載。自行設定 `ROADINSIGHT_DB` 指向其他檔案時不會自動建庫。
+
+- `data/official/A1/` 保存年度 JSON，檔名日期代表該版本的最後事故日。
+- `data/official/A2/` 保存每月 ZIP，檔名標示西元年月。
+- 檔名末尾用雜湊前 12 碼區分版本。匯入時依 `data/official/manifest.json` 選定版本，避免重複計算。兩類事故共用 `data/roadinsight.db`，換電腦不必上傳 DB。
+
+## 專案目錄
+
+| 位置 | 用途 |
+|---|---|
+| `app.py`、`start.cmd` | 網站與 Windows 啟動入口 |
+| `official_data.py`、`monitoring.py` | 事故與警廣更新排程入口 |
+| `build_database.py`、`optimize_database.py` | 手動匯入與索引維護 |
+| `roadinsight/` | 行政區、門牌、國道定位與事故熱點計算 |
+| `data/` | 本機資料庫、稽核報告、更新狀態及國道索引 |
+| `data/official/` | `A1/` 年檔、`A2/` 月檔、事故清單與 `routes/` 國道原始檔 |
+| `data/raw/` | 手動匯入用的原始檔，預設不納入 Git |
+| `templates/`、`static/` | 頁面、樣式、互動腳本、行政區圖資及 Leaflet |
+| `tools/` | 圖資、門牌、國道索引、範例匯出、排程和測速工具 |
+| `tests/` | 執行 `python -m unittest discover -s tests` 和 `node --test tests/*.test.js` |
 
 ## 自動更新與查詢
 
@@ -82,7 +103,7 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 - 「全台通報」涵蓋 22 個縣市。首頁點選右側排行或離島小圖可直接查看縣市。窄螢幕的排行會移到地圖下方。
 - 同一座標的事故可展開清單，每筆都能開啟詳情。選擇行政區後，可在「資料說明」查看位置比對紀錄。行政區總數與縣市排行保留原始地址統計。
 - 每次匯入會將推估結果另存於 `location_matches`。國道依路線與里程比對，其他道路採完全相符的門牌，或同區同門牌、同路口至少兩個不同且距中心皆在 35 公尺內的無疑點歷史座標。推估位置須在原行政區內。無法解決的跨區、缺座標及國道里程衝突不畫點。其餘區內共用座標在詳情標示供參考。
-- 匯入程式用行政區界線核對座標。不同地址共用一組座標達 5 件，或含至少 2 件國道事故時，標記為共用座標。缺座標、落在區界外或與地址不符者也會記錄於 `location_flags`。疑似偏差僅供核對，原始事故不改寫。舊版資料庫可執行 `python geography.py` 重算。
+- 匯入程式用行政區界線核對座標。不同地址共用一組座標達 5 件，或含至少 2 件國道事故時，標記為共用座標。缺座標、落在區界外或與地址不符者也會記錄於 `location_flags`。疑似偏差僅供核對，原始事故不改寫。舊版資料庫可執行 `python -m roadinsight.geography` 重算。
 - 相對風險、報告匯出仍在開發。
 
 ## 全台警廣事故通報
@@ -91,7 +112,7 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 
 兩個通報 API 都可傳入 `incident`，例如 `/api/monitor/live?incident=追撞`。不傳或傳入空字串會保留全部類型。追撞包含追尾和連環追撞，同一則通報有多個明確類型時可以從各類別找到。只報車數的多車事故無法據此推定為追撞。原文只列地址或「交通事故」時可選「類型未載」。通報原因來自警廣原文中的明確因果描述，未提及時不以車種、事故結果或路況推斷原因。
 
-開啟[即時監測](http://127.0.0.1:5000/#monitor)，設定起訖時間後按「播放所選時段」，或直接進入[當日通報回放](http://127.0.0.1:5000/#replay)。查詢與回放共用 `/api/monitor/reports` 的警廣紀錄，採台灣時間，含結束分鐘，最多 24 小時。回放套用當前縣市、行政區和道路類型，按通報時間依序加入事件及疑似重複通報。同時發生的通報一起顯示，沒有通報的時段會略過。可暫停、拖曳進度或返回查詢結果。所選範圍沒有通報時，畫面會保留原本的日期與篩選。
+開啟[即時監測](http://127.0.0.1:1000/#monitor)，設定起訖時間後按「播放所選時段」，或直接進入[當日通報回放](http://127.0.0.1:1000/#replay)。查詢與回放共用 `/api/monitor/reports` 的警廣紀錄，採台灣時間，含結束分鐘，最多 24 小時。回放套用當前縣市、行政區和道路類型，按通報時間依序加入事件及疑似重複通報。同時發生的通報一起顯示，沒有通報的時段會略過。可暫停、拖曳進度或返回查詢結果。所選範圍沒有通報時，畫面會保留原本的日期與篩選。
 
 播放鍵旁可選 1、2、4、8 或 16 倍速。預設 1 倍速每 0.85 秒前進一個通報時間點。播放中改速會從目前進度繼續，暫停時改速會保持暫停。返回查詢結果後保留本次選擇的速度。
 
@@ -109,14 +130,14 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 - 橘點為警廣提供的位置，紅點為相鄰事件，藍點依地址、路口、國道里程或交流道推估，空心點僅代表行政區或縣市。點數字可放大分開重疊點，座標仍重疊時可在同一視窗逐筆查看。藍點和空心點均排除距離計算。無法判定縣市者只列於全台清單。通報數不代表實際事故總數。
 - 即時清單、日期查詢、回放及地圖彈窗共用警廣原文。只在文字有明確線索時標示追撞、自撞、翻覆等短標籤，具體經過保留在原文。事故類型不代表警方的肇因研判。
 - 一般道路沒有可靠座標時，依縣市、區名、路段、巷弄、門牌及交叉路名在本機比對。「文心路往台灣大道，過甘肅路」會用文心路和甘肅路比對路口。只提到行車方向時，不會把目的地當成事故位置。
-- 全台地址及路口參考資料來自 A1、A2 歷史事故，排除原始位置有疑點的紀錄。每次重新匯入時會重建 `street_points`，也可單獨執行 `python address_lookup.py` 重建。比對結果不會改寫警廣原文或原始座標。
+- 全台地址及路口參考資料來自 A1、A2 歷史事故，排除原始位置有疑點的紀錄。每次重新匯入時會重建 `street_points`，也可單獨執行 `python -m roadinsight.address_lookup` 重建。比對結果不會改寫警廣原文或原始座標。
 - 另採用政府資料開放授權條款第 1 版的[高雄市 115 年 6 月門牌坐標](https://data.gov.tw/dataset/177859)及[臺南市 114 年門牌坐標](https://data.tainan.gov.tw/Resource/af44f904-2f4c-49b2-aaf8-1a64dce09bd4)。由兩市民政局提供，僅供參考。門牌庫 `data/doorplates.db` 為本機快照，沒有每日重新下載。重建時安裝 pyproj 並執行 `python tools/build_doorplates.py 高雄.csv 臺南.csv`。無門牌庫時仍可比對全台歷史地點。
 - 同縣市 60 分鐘達 3 至 4 組為注意，達 5 組或近 30 分鐘至少 2 組相距 500 公尺以內為警示。相鄰事件可跨縣市。門檻為課堂示範規則。缺少 10 分鐘擷取紀錄、收錄範圍不足或即時來源逾 20 分鐘未更新時，暫停判定，原因可在「通報來源與警示條件」中查看。
 - `/api/monitor/history` 以本機 A1、A2 事故紀錄示範 Z 分數。排除可能尚未完整的最後一天，將每小時件數減去前 8 週同星期同小時平均，再除以樣本標準差。缺少參考日期或標準差為零時略過，顯示最近一次 Z ≥ 3 的時段。警廣通報不併入此計算。
 
 ## 資料與授權
 
-- 交通部高速公路局[國道百公尺里程樁](https://data.gov.tw/dataset/95016)與[高速公路交流道座標](https://data.gov.tw/dataset/166496)，政府資料開放授權條款第 1 版。離線索引 `data/route-index.json.gz` 使用統計至民國 112 年的資料，可能未涵蓋新路段。下載至 `data/official` 的主線 ZIP、國 4 延伸段與國 2 甲 CSV 分別命名為 `posts-main.zip`、`posts-route4.csv`、`posts-route2a.csv`。交流道各檔以原下載網址末六碼命名為 `exits-六碼.csv`，執行 `python tools/build_route_index.py` 後重算座標並重啟服務。
+- 交通部高速公路局[國道百公尺里程樁](https://data.gov.tw/dataset/95016)與[高速公路交流道座標](https://data.gov.tw/dataset/166496)，政府資料開放授權條款第 1 版。離線索引 `data/route-index.json.gz` 使用統計至民國 112 年的資料，可能未涵蓋新路段。下載至 `data/official/routes/` 的主線 ZIP、國 4 延伸段與國 2 甲 CSV 分別命名為 `posts-main.zip`、`posts-route4.csv`、`posts-route2a.csv`。交流道各檔以原下載網址末六碼命名為 `exits-六碼.csv`，執行 `python tools/build_route_index.py` 後重算座標並重啟服務。
 
 - 警政署 A1 JSON（https://data.gov.tw/dataset/57023）及 A2 JSON（https://data.gov.tw/dataset/57024），政府資料開放授權條款第 1 版。
 - 行政界線：內政部國土測繪中心鄉鎮市區界線 TOWN_MOI_1140318，https://data.gov.tw/dataset/7441 。同源行政區界線溶解為縣市，利用拓樸一致的分級簡化保留共同邊界。僅呈現台灣及近海島嶼範圍。
@@ -127,15 +148,15 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 - SQLite 依縣市、行政區、事故類別及座標建立複合索引；預先彙總統計（691 組），如果原始事故表有異動，資料庫觸發器自動清除快取並退回精確查詢。
 - 若使用自己的同版資料庫，可在關閉網站後執行 `py optimize_database.py` 重建索引及彙總。重新匯入時會自動進行。原始事故筆數不變。
 - 載入精細行政區圖資時使用 Gzip、HTTP 快取、分級幾何和 Canvas；只有目前選取的縣市會載入高細節圖資，並避免頻繁重複查詢。
-- `tools/benchmark.py` 可重複測量 API；`PERFORMANCE.md` 為本次測試結果。
+- 在專案根目錄執行 `python -m tools.benchmark` 可測量本機 API 回應時間。
 - `tools/build_boundaries.py` 可從官方下載的 ZIP 重建圖資，需另行安裝 pyshp、shapely（不影響網站正常執行）。
-- 遠端底圖速度依網路及底圖服務而異。街道底圖使用 Google Maps，未設定金鑰時不會向 Google 發送請求。效能資料為 v0.4 的實測結果，未代表 Google Maps 載入時間。
+- 遠端底圖速度依網路及底圖服務而異。街道底圖使用 Google Maps，未設定金鑰時不會向 Google 發送請求。
 
 ## Google Maps 街道底圖
 
 1. 使用 Google 個人帳號申請 Maps Demo Key：https://developers.google.com/maps/demo-key?hl=zh-TW 或在 Google Cloud 啟用 Maps JavaScript API。
-2. 設定金鑰限制，選擇「網站」並加入實際使用的網址，例如 `http://127.0.0.1:5000/*`、`http://localhost:5001/*`。在 API 限制中允許 Maps JavaScript API。需要自動查址時，在相同專案確認[用量與計費](https://developers.google.com/maps/documentation/geocoding/usage-and-billing)，啟用 [Geocoding API](https://console.cloud.google.com/apis/library/geocoding-backend.googleapis.com)，在[目前金鑰的 API 限制](https://console.cloud.google.com/apis/credentials)中同時允許 Geocoding API，保留網站限制。原金鑰授權生效後重新整理頁面即可。
-3. 在本機打開 `map_config.json`，把空字串改為你的金鑰：
+2. 設定金鑰限制，選擇「網站」並加入實際使用的網址，例如 `http://127.0.0.1:1000/*`、`http://localhost:5001/*`。在 API 限制中允許 Maps JavaScript API。需要自動查址時，在相同專案確認[用量與計費](https://developers.google.com/maps/documentation/geocoding/usage-and-billing)，啟用 [Geocoding API](https://console.cloud.google.com/apis/library/geocoding-backend.googleapis.com)，在[目前金鑰的 API 限制](https://console.cloud.google.com/apis/credentials)中同時允許 Geocoding API，保留網站限制。原金鑰授權生效後重新整理頁面即可。
+3. 在專案根目錄建立或編輯本機的 `map_config.json`，填入你的金鑰：
    ```json
    {"GOOGLE_MAPS_API_KEY": "在引號內填入你的 API Key"}
    ```
@@ -149,8 +170,6 @@ data/roadinsight.audit.json 記錄每個來源的原始筆數、日期、去重�
 ### 金鑰安全
 
 * Google Maps JavaScript API 屬於瀏覽器 API，使用者可以在開發者工具看到金鑰，因此無法保證前端金鑰完全不外流。金鑰不寫入首頁 HTML，只在街道層級由本機 Flask 設定 API 取得；回應使用 no-store。這不是對網站使用者隱藏金鑰的安全機制。
-* `map_config.json` 已列入 .gitignore，交付版金鑰為空白。分享專題或壓縮資料夾時，也應刪除或清空這個檔案，因為 .gitignore 不會自動影響 ZIP。
+* 本機設定 `map_config.json` 已列入 `.gitignore`。分享專題或壓縮資料夾時，也應刪除或清空這個檔案，因為 .gitignore 不會自動影響 ZIP。
 * Google Cloud 上同時設定網站與 API 限制、合理的使用配額與監控；帳單通知不能視為硬性支出上限。如果懷疑金鑰遭濫用，撤銷並重新建立受限制的金鑰。不要把伺服器私密金鑰填入瀏覽器設定。
 * 官方安全指引：https://developers.google.com/maps/api-security-best-practices
-#   r o a d  
- 

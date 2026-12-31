@@ -7,7 +7,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-SOURCE = DATA / "official"
+SOURCE = DATA / "official" / "routes"
 # The interchange CSVs do not include a route column. Keys are the suffixes
 # of the original filenames in dataset 166496 (2024-08-01).
 ROUTES = {"095217":"1", "435259":"1高架", "554336":"2", "562622":"2甲", "571285":"3",

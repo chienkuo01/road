@@ -1,2 +1,20 @@
-﻿*.db
+# Local environment and Maps configuration
+.venv/
+.env
+/map_config.json
+
+# Python caches
 __pycache__/
+*.py[cod]
+.pytest_cache/
+
+# SQLite files, temporary imports and optional exports
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/data/incoming-*/
+/data/official/**/*.part
+/data/raw/*
+!/data/raw/.gitkeep
+/static/data/monitor-replay.json

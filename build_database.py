@@ -15,7 +15,7 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from roadinsight import DATA
 CITIES = ("臺北市","新北市","基隆市","桃園市","新竹市","新竹縣","苗栗縣","臺中市","彰化縣","南投縣","雲林縣","嘉義市","嘉義縣","臺南市","高雄市","屏東縣","宜蘭縣","花蓮縣","臺東縣","澎湖縣","金門縣","連江縣")
 CITY_RX = re.compile("|".join(CITIES))
 CITY_DISTRICTS = {"臺北市","新北市","基隆市","桃園市","新竹市","臺中市","嘉義市","臺南市","高雄市"}
@@ -150,9 +150,9 @@ def build(source,output,replace=False):
         conn.executescript("""CREATE INDEX idx_acc_date ON accidents(date); CREATE INDEX idx_acc_city_date ON accidents(city,date); CREATE INDEX idx_acc_category_date ON accidents(category,date); CREATE INDEX idx_acc_coords ON accidents(latitude,longitude);""")
         from optimize_database import optimize
         optimize(conn)
-        from geography import audit_locations
+        from roadinsight.geography import audit_locations
         location_audit = audit_locations(conn)
-        from address_lookup import build_street_index
+        from roadinsight.address_lookup import build_street_index
         build_street_index(conn)
         conn.commit()
         counts=[dict(zip(["category","accidents","deaths","injured","unknown_city","unknown_district","missing_coords","unparsed_casualty","min_date","max_date"],r)) for r in conn.execute("""SELECT category,COUNT(*),SUM(deaths),SUM(injured),SUM(city IS NULL),SUM(district IS NULL),SUM(latitude IS NULL OR longitude IS NULL),SUM(deaths IS NULL OR injured IS NULL),MIN(date),MAX(date) FROM accidents GROUP BY category""")]
@@ -172,8 +172,8 @@ def build(source,output,replace=False):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--source",type=Path,default=ROOT/"data"/"raw")
-    parser.add_argument("--output",type=Path,default=ROOT/"data"/"roadinsight.db")
+    parser.add_argument("--source",type=Path,default=DATA / "raw")
+    parser.add_argument("--output",type=Path,default=DATA / "roadinsight.db")
     parser.add_argument("--replace",action="store_true")
     args=parser.parse_args()
     build(args.source,args.output,args.replace)

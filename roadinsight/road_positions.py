@@ -3,11 +3,12 @@ from functools import lru_cache
 import gzip
 import json
 import math
-from pathlib import Path
 import re
 import unicodedata
 
-INDEX = Path(__file__).resolve().parent / "data/route-index.json.gz"
+from roadinsight import DATA
+
+INDEX = DATA / "route-index.json.gz"
 ROUTE = re.compile(r"國(?:道)?(10|[1-9]|[一二三四五六七八九十])(甲?)號?(高架)?(?![\d甲乙丙路街巷])")
 MILE = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)(?:公里|[Kk])"
                   r"(?:(\d{1,3})(?:\.0+)?(?:公尺|米)|\+(\d{1,3})(?!\d))?")

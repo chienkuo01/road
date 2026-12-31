@@ -5,7 +5,7 @@ import argparse
 import sqlite3
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parent
+from roadinsight import DATA
 
 def optimize(conn):
     with conn:
@@ -27,7 +27,7 @@ def optimize(conn):
     return conn.execute("SELECT COUNT(*) FROM roadinsight_stats").fetchone()[0]
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--db",type=Path,default=ROOT/"data/roadinsight.db")
+    p=argparse.ArgumentParser();p.add_argument("--db",type=Path,default=DATA / "roadinsight.db")
     args=p.parse_args()
     if not args.db.exists():raise FileNotFoundError(args.db)
     with sqlite3.connect(args.db) as c:

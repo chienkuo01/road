@@ -5,7 +5,7 @@ from math import ceil, cos, radians
 import re
 from statistics import mean, pstdev
 
-from geography import CITY_NAMES, DISTRICT_NAMES
+from roadinsight.geography import CITY_NAMES, DISTRICT_NAMES
 
 try:
     import numpy as np

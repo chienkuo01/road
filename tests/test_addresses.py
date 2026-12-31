@@ -5,7 +5,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from address_lookup import build_street_index, describe_address, lookup, consensus, near_door, resolve_reports
+from roadinsight.address_lookup import build_street_index, describe_address, lookup, consensus, near_door, resolve_reports
 from monitoring import detect, TW
 
 

@@ -6,11 +6,10 @@ import statistics
 import unicodedata
 from collections import defaultdict
 from contextlib import ExitStack, closing
-from pathlib import Path
 
-from geography import CITY_NAMES, DISTRICT_NAMES, district_at
+from roadinsight import DATA
+from roadinsight.geography import CITY_NAMES, DISTRICT_NAMES, district_at
 
-DATA = Path(__file__).resolve().parent / "data"
 DOORS = DATA / "doorplates.db"
 SECTION = re.compile(r"([一二三四五六七八九十])段")
 HOUSE = re.compile(r"(\d{1,7})(?:[-之](\d{1,5}))?號(?:之(\d{1,5}))?")
@@ -148,7 +147,7 @@ def accident_address(location, city, district):
 
 def match_accident_locations(db, door_db=DOORS):
     """Derive display points separately from the police data and hotspot inputs."""
-    from road_positions import route_position
+    from roadinsight.road_positions import route_position
     db.execute("""CREATE TABLE IF NOT EXISTS location_matches(
         accident_id TEXT PRIMARY KEY, method TEXT NOT NULL, latitude REAL, longitude REAL,
         reference_area TEXT NOT NULL) WITHOUT ROWID""")
