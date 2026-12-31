@@ -1,0 +1,401 @@
+{
+  "imports": [
+    {
+      "filename": "115_NPA_TMA2_JSON_01.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 80618,
+      "raw_rows": 80618,
+      "first_party_rows": 35750,
+      "inserted": 35750,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-01-01",
+      "max_date": "2026-01-31"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_02.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 67440,
+      "raw_rows": 67440,
+      "first_party_rows": 29595,
+      "inserted": 29595,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-02-01",
+      "max_date": "2026-02-28"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_03.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 75884,
+      "raw_rows": 75884,
+      "first_party_rows": 33718,
+      "inserted": 33718,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-03-01",
+      "max_date": "2026-03-31"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_04.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 69693,
+      "raw_rows": 69693,
+      "first_party_rows": 30844,
+      "inserted": 30844,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-04-01",
+      "max_date": "2026-04-30"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_05.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 70981,
+      "raw_rows": 70981,
+      "first_party_rows": 31349,
+      "inserted": 31349,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-05-01",
+      "max_date": "2026-05-31"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_06.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 67834,
+      "raw_rows": 67834,
+      "first_party_rows": 30181,
+      "inserted": 30181,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-06-01",
+      "max_date": "2026-06-30"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_07.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 72607,
+      "raw_rows": 72607,
+      "first_party_rows": 32281,
+      "inserted": 32281,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-07-01",
+      "max_date": "2026-07-31"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_08.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 72717,
+      "raw_rows": 72717,
+      "first_party_rows": 32301,
+      "inserted": 32301,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-08-01",
+      "max_date": "2026-08-31"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_09.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 81315,
+      "raw_rows": 81315,
+      "first_party_rows": 36153,
+      "inserted": 36153,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-09-01",
+      "max_date": "2026-09-30"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_10.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 78966,
+      "raw_rows": 78966,
+      "first_party_rows": 35021,
+      "inserted": 35016,
+      "duplicates": 5,
+      "rejected": 0,
+      "min_date": "2026-10-01",
+      "max_date": "2026-10-31"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_11.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 60676,
+      "raw_rows": 60676,
+      "first_party_rows": 27057,
+      "inserted": 27054,
+      "duplicates": 3,
+      "rejected": 0,
+      "min_date": "2026-11-01",
+      "max_date": "2026-11-30"
+    },
+    {
+      "filename": "115_NPA_TMA2_JSON_12.zip",
+      "category": "A2",
+      "provided_date": "115年12月16日",
+      "declared_rows": 3017,
+      "raw_rows": 3017,
+      "first_party_rows": 1361,
+      "inserted": 1361,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-12-01",
+      "max_date": "2026-12-02"
+    },
+    {
+      "filename": "NPA_TMA1_JSON.json",
+      "category": "A1",
+      "provided_date": "115年12月28日",
+      "declared_rows": 3679,
+      "raw_rows": 3679,
+      "first_party_rows": 1414,
+      "inserted": 1414,
+      "duplicates": 0,
+      "rejected": 0,
+      "min_date": "2026-01-01",
+      "max_date": "2026-12-21"
+    }
+  ],
+  "summary": [
+    {
+      "category": "A1",
+      "accidents": 1414,
+      "deaths": 1460,
+      "injured": 616,
+      "unknown_city": 0,
+      "unknown_district": 0,
+      "missing_coords": 0,
+      "unparsed_casualty": 0,
+      "min_date": "2026-01-01",
+      "max_date": "2026-12-21"
+    },
+    {
+      "category": "A2",
+      "accidents": 355603,
+      "deaths": 0,
+      "injured": 474686,
+      "unknown_city": 0,
+      "unknown_district": 4,
+      "missing_coords": 363,
+      "unparsed_casualty": 0,
+      "min_date": "2026-01-01",
+      "max_date": "2026-12-02"
+    }
+  ],
+  "monthly": [
+    {
+      "category": "A1",
+      "month": "2026-01",
+      "count": 160,
+      "days": 31,
+      "first_date": "2026-01-01",
+      "last_date": "2026-01-31"
+    },
+    {
+      "category": "A1",
+      "month": "2026-02",
+      "count": 117,
+      "days": 28,
+      "first_date": "2026-02-01",
+      "last_date": "2026-02-28"
+    },
+    {
+      "category": "A1",
+      "month": "2026-03",
+      "count": 135,
+      "days": 31,
+      "first_date": "2026-03-01",
+      "last_date": "2026-03-31"
+    },
+    {
+      "category": "A1",
+      "month": "2026-04",
+      "count": 113,
+      "days": 29,
+      "first_date": "2026-04-01",
+      "last_date": "2026-04-30"
+    },
+    {
+      "category": "A1",
+      "month": "2026-05",
+      "count": 116,
+      "days": 31,
+      "first_date": "2026-05-01",
+      "last_date": "2026-05-31"
+    },
+    {
+      "category": "A1",
+      "month": "2026-06",
+      "count": 118,
+      "days": 29,
+      "first_date": "2026-06-01",
+      "last_date": "2026-06-30"
+    },
+    {
+      "category": "A1",
+      "month": "2026-07",
+      "count": 129,
+      "days": 31,
+      "first_date": "2026-07-01",
+      "last_date": "2026-07-31"
+    },
+    {
+      "category": "A1",
+      "month": "2026-08",
+      "count": 105,
+      "days": 29,
+      "first_date": "2026-08-01",
+      "last_date": "2026-08-31"
+    },
+    {
+      "category": "A1",
+      "month": "2026-09",
+      "count": 108,
+      "days": 30,
+      "first_date": "2026-09-01",
+      "last_date": "2026-09-30"
+    },
+    {
+      "category": "A1",
+      "month": "2026-10",
+      "count": 139,
+      "days": 31,
+      "first_date": "2026-10-01",
+      "last_date": "2026-10-31"
+    },
+    {
+      "category": "A1",
+      "month": "2026-11",
+      "count": 124,
+      "days": 29,
+      "first_date": "2026-11-01",
+      "last_date": "2026-11-30"
+    },
+    {
+      "category": "A1",
+      "month": "2026-12",
+      "count": 50,
+      "days": 20,
+      "first_date": "2026-12-01",
+      "last_date": "2026-12-21"
+    },
+    {
+      "category": "A2",
+      "month": "2026-01",
+      "count": 35750,
+      "days": 31,
+      "first_date": "2026-01-01",
+      "last_date": "2026-01-31"
+    },
+    {
+      "category": "A2",
+      "month": "2026-02",
+      "count": 29595,
+      "days": 28,
+      "first_date": "2026-02-01",
+      "last_date": "2026-02-28"
+    },
+    {
+      "category": "A2",
+      "month": "2026-03",
+      "count": 33718,
+      "days": 31,
+      "first_date": "2026-03-01",
+      "last_date": "2026-03-31"
+    },
+    {
+      "category": "A2",
+      "month": "2026-04",
+      "count": 30844,
+      "days": 30,
+      "first_date": "2026-04-01",
+      "last_date": "2026-04-30"
+    },
+    {
+      "category": "A2",
+      "month": "2026-05",
+      "count": 31349,
+      "days": 31,
+      "first_date": "2026-05-01",
+      "last_date": "2026-05-31"
+    },
+    {
+      "category": "A2",
+      "month": "2026-06",
+      "count": 30181,
+      "days": 30,
+      "first_date": "2026-06-01",
+      "last_date": "2026-06-30"
+    },
+    {
+      "category": "A2",
+      "month": "2026-07",
+      "count": 32281,
+      "days": 31,
+      "first_date": "2026-07-01",
+      "last_date": "2026-07-31"
+    },
+    {
+      "category": "A2",
+      "month": "2026-08",
+      "count": 32301,
+      "days": 31,
+      "first_date": "2026-08-01",
+      "last_date": "2026-08-31"
+    },
+    {
+      "category": "A2",
+      "month": "2026-09",
+      "count": 36153,
+      "days": 30,
+      "first_date": "2026-09-01",
+      "last_date": "2026-09-30"
+    },
+    {
+      "category": "A2",
+      "month": "2026-10",
+      "count": 35016,
+      "days": 31,
+      "first_date": "2026-10-01",
+      "last_date": "2026-10-31"
+    },
+    {
+      "category": "A2",
+      "month": "2026-11",
+      "count": 27054,
+      "days": 30,
+      "first_date": "2026-11-01",
+      "last_date": "2026-11-30"
+    },
+    {
+      "category": "A2",
+      "month": "2026-12",
+      "count": 1361,
+      "days": 2,
+      "first_date": "2026-12-01",
+      "last_date": "2026-12-02"
+    }
+  ],
+  "cross_category_location_time_matches": 1,
+  "method": "Rank 1 + exact-row fingerprint; no official accident ID, counts are provisional. A1 and A2 same-time/location matches are retained for review.",
+  "location_flags": {
+    "mismatch": 12697,
+    "missing": 363,
+    "outside": 203,
+    "shared": 14951
+  }
+}

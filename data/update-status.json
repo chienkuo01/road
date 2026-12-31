@@ -1,0 +1,42 @@
+{
+  "summary": [
+    {
+      "category": "A1",
+      "accidents": 1414,
+      "deaths": 1460,
+      "injured": 616,
+      "unknown_city": 0,
+      "unknown_district": 0,
+      "missing_coords": 0,
+      "unparsed_casualty": 0,
+      "min_date": "2026-01-01",
+      "max_date": "2026-12-21",
+      "sources": {
+        "json": "2026-12-21",
+        "csv": "2026-12-21",
+        "json_updated": "2026-12-28 15:13:20"
+      }
+    },
+    {
+      "category": "A2",
+      "accidents": 355603,
+      "deaths": 0,
+      "injured": 474686,
+      "unknown_city": 0,
+      "unknown_district": 4,
+      "missing_coords": 363,
+      "unparsed_casualty": 0,
+      "min_date": "2026-01-01",
+      "max_date": "2026-12-02",
+      "sources": {
+        "json": "2026-12-02",
+        "csv": "2026-12-02",
+        "json_updated": "2026-12-16 23:49:29"
+      }
+    }
+  ],
+  "updated": "2026-12-29T01:09:51+08:00",
+  "state": "unchanged",
+  "error": null,
+  "checked": "2026-12-31T12:55:17+08:00"
+}

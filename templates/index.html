@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>路見</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='lujian.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head>
+<body>
+{% macro filters(name, label) -%}
+<button type="button" class="filter-toggle" id="{{ name }}-toggle" aria-expanded="false" aria-controls="{{ name }}-filters" aria-label="{{ label }}">
+  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+    <path d="M2 6h3m5 0h8M2 14h8m5 0h3"/><circle cx="7.5" cy="6" r="2.4"/><circle cx="12.5" cy="14" r="2.4"/>
+  </svg>
+  篩選
+</button>
+{%- endmacro %}
+{% macro panel_toggle(id, controls, label) -%}
+<button type="button" id="{{ id }}-toggle" class="panel-toggle" aria-expanded="true" aria-controls="{{ controls }}" aria-label="收起{{ label }}">
+  <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="1.75" y="3" width="16.5" height="14" rx="2"/>
+    <path d="M12.5 3v14M6 7.5l2.5 2.5L6 12.5"/>
+  </svg>
+  <span><span class="panel-action">收起</span>{{ label }}</span>
+</button>
+{%- endmacro %}
+{% macro island_picker(id, label) -%}
+<div class="island-picker">
+  <button type="button" class="island-toggle" aria-expanded="false" aria-controls="{{ id }}">離島</button>
+  <div id="{{ id }}" class="island-list" role="group" aria-label="{{ label }}" hidden></div>
+</div>
+{%- endmacro %}
+{% macro recenter(id) -%}
+<button type="button" id="{{ id }}" class="recenter" aria-label="回到台灣中心" title="回到台灣中心">
+  <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
+    <path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>
+  </svg>
+</button>
+{%- endmacro %}
+<div class="app">
+  <header class="site-header">
+    <div class="brand">路見</div>
+    <nav aria-label="網站功能">
+      <button class="nav active" id="distribution-mode" data-view="map" aria-current="page">事故分布</button>
+      <button class="nav" id="hotspot-mode" data-view="map">事故熱點</button>
+      <button class="nav" data-view="risk">全台通報</button>
+    </nav>
+    <button type="button" id="theme-toggle" aria-label="切換深色模式">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path class="moon" d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z"/>
+        <g class="sun">
+          <circle cx="12" cy="12" r="4.2"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+        </g>
+      </svg>
+    </button>
+  </header>
+  <main>
+    <section id="map-view">
+      <h1 class="sr-only">台灣傷亡交通事故地圖</h1>
+      <section class="map-frame">
+        <div class="map-toolbar">
+          <div class="filter-summary">
+            <strong id="map-scope">全台灣</strong>
+            <span id="distribution-applied">A1 + A2</span>
+            <span id="selection" aria-live="polite"></span>
+            <strong id="hotspot-scope">全台灣</strong>
+            <span id="hotspot-applied"></span>
+          </div>
+          {{ filters('map', '事故篩選') }}
+          <div id="map-filters" class="filter-panel">
+            <div id="hotspot-controls" hidden>
+              <select id="hotspot-city" aria-label="熱點縣市">
+                <option value="">全台灣</option>
+                {% for city in cities %}<option value="{{ city }}">{{ city }}</option>{% endfor %}
+              </select>
+              <select id="hotspot-district" aria-label="熱點行政區" hidden>
+                <option value="">全部行政區</option>
+              </select>
+              <select id="hotspot-period" aria-label="熱點統計期間">
+                <option value="30">近 30 天</option>
+                <option value="90" selected>近 90 天</option>
+                <option value="year">本年度</option>
+              </select>
+            </div>
+            <select aria-label="地區" id="city-select">
+              <option value="">全台灣</option>
+              {% for city in cities %}<option value="{{ city }}">{{ city }}</option>{% endfor %}
+            </select>
+            <select aria-label="行政區" id="district-select" hidden><option value="">全部行政區</option></select>
+            <select aria-label="事故類別" id="category-select"><option value="">A1 + A2</option><option value="A1">A1 死亡事故</option><option value="A2">A2 傷害事故</option></select>
+            <button id="clear-cause" type="button" hidden><span></span> <b aria-hidden="true">×</b></button>
+            <form id="hotspot-settings" aria-label="熱點計算條件" autocomplete="off" hidden>
+              <label>半徑 <input id="hotspot-radius" type="number" inputmode="numeric" required
+                aria-label="熱點半徑（公尺）" title="{{ radius_range[0] }} 至 {{ radius_range[1] }} 公尺"
+                min="{{ radius_range[0] }}" max="{{ radius_range[1] }}" value="{{ hotspot_radius }}"> 公尺</label>
+              <label>門檻 <input id="hotspot-minimum" type="number" inputmode="numeric" placeholder="自動"
+                aria-label="熱點門檻（件）" title="{{ minimum_range[0] }} 至 {{ minimum_range[1] }} 件，留空使用自動門檻"
+                min="{{ minimum_range[0] }}" max="{{ minimum_range[1] }}"> 件</label>
+              <span class="hotspot-actions">
+                <button type="submit">
+                  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m3.5 10.5 4.25 4.25 8.75-9.5"/>
+                  </svg>
+                  套用
+                </button>
+                <button type="reset">
+                  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3.5v5h5M3.25 8.25a7 7 0 1 1 .5 5"/>
+                  </svg>
+                  恢復預設
+                </button>
+              </span>
+            </form>
+            <span class="muted" id="hotspot-summary" aria-live="polite" hidden></span>
+          </div>
+          <button type="button" id="source-toggle" aria-label="資料說明與更新" title="資料說明與更新" aria-controls="source-dialog" aria-haspopup="dialog">資料說明與更新</button>
+          {{ panel_toggle('rank', 'distribution-panel hotspot-panel', '排行') }}
+        </div>
+        <div class="map-layout">
+          <div class="map-stage">
+            <button type="button" id="back" hidden><span aria-hidden="true">←</span> <span id="back-label">返回全台</span></button>
+            <div id="map" aria-label="台灣事故互動地圖"></div>
+            {{ recenter('map-center') }}
+            <div id="google-map-shell" hidden>
+              <div id="google-map" aria-label="Google Maps 街道事故地圖"></div>
+              <button id="google-locator" class="taiwan-locator" aria-label="返回全台灣" title="返回全台灣"><canvas width="250" height="300"></canvas></button>
+            </div>
+            <div id="hotspot-shell" hidden>
+              <div id="hotspot-map" aria-label="全台 A1、A2 事故熱點地圖"></div>
+              <span id="hotspot-region" aria-hidden="true" hidden></span>
+              <button id="hotspot-back" type="button" hidden>← 返回全台</button>
+              {{ island_picker('hotspot-islands', '離島熱點') }}
+              <div id="hotspot-message" role="status" hidden></div>
+              {{ recenter('hotspot-center') }}
+            </div>
+          </div>
+          <div class="map-caption">
+            <div id="legend" class="legend"></div>
+            <div id="hotspot-legend" hidden>
+              <span id="hotspot-density">事故密度</span><span>低</span><i aria-hidden="true"></i><span>高</span>
+              <span class="muted" id="hotspot-hint"></span>
+            </div>
+            <div id="status" class="status" aria-live="polite"></div>
+          </div>
+          {{ island_picker('islands', '離島位置示意') }}
+          <aside class="rank-panel" id="distribution-panel" aria-labelledby="rank-title">
+            <header>
+              <h2 id="rank-title" class="sr-only">事故排行</h2>
+              <div class="map-modes" role="group" aria-labelledby="rank-title">
+                <button type="button" id="rank-city" aria-controls="ranking" aria-pressed="true">縣市排行</button>
+                <button type="button" id="rank-cause" aria-controls="cause-ranking" aria-pressed="false">肇因排行</button>
+              </div>
+              <span class="muted" id="rank-unit">事故件數</span>
+            </header>
+            <div id="ranking"></div>
+            <div id="cause-summary" class="muted" role="status" hidden></div>
+            <ol id="cause-ranking" aria-labelledby="rank-cause" hidden></ol>
+          </aside>
+          <aside class="rank-panel" id="hotspot-panel" aria-labelledby="hotspot-title" hidden>
+            <header><h2 id="hotspot-title">全台事故熱點</h2><span class="muted" id="hotspot-count" aria-live="polite"></span></header>
+            <p class="source" id="hotspot-note" hidden></p>
+            <div id="hotspot-ranking"></div>
+          </aside>
+        </div>
+        <div id="provider-status" class="status" hidden aria-live="polite"></div>
+      </section>
+      <dialog id="accident-dialog" aria-labelledby="accident-title">
+        <header>
+          <button type="button" id="accident-prev" hidden>← 返回</button>
+          <h2 id="accident-title">事故紀錄</h2>
+          <button type="button" id="accident-close" aria-label="關閉事故清單">關閉</button>
+        </header>
+        <div id="accident-content"></div>
+      </dialog>
+      <div id="map-source" hidden>
+        <div id="period" class="muted"></div>
+        <section id="hotspot-explanation" hidden>
+          <h3>事故熱點排行</h3>
+          <p class="source">事故分布和熱點共用 A1、A2 與肇因篩選。熱圖、排行和近 7 天比較只計入符合條件的事故。按肇因旁的 × 可清除肇因，保留事故類別。</p>
+          <p class="source">點縣市、行政區或排行可查看當地熱點。只計入有可靠原始座標的事故，排除共用疑點及推估位置。排行按事故件數排序，一件事故可能有多人傷亡。</p>
+          <p class="source">單選 A1 或 A2 時，統計至該類別的全台最新事故日。合併時取兩者較早的一天。A1 預設顯示本年度，其餘預設近 90 天。手動選定期間後，切換類別會保留期間。</p>
+          <p class="source">顏色表示所選條件下的相對事故密度，未依車流量換算風險。比較不同地區時請看件數。</p>
+          <p class="source">半徑可填 {{ radius_range[0] }} 至 {{ radius_range[1] }} 公尺，門檻可填 {{ minimum_range[0] }} 至 {{ minimum_range[1] }} 件。按「套用」或 Enter 重新計算。指定門檻時，熱圖只顯示達標熱點圈內的事故，上方總件數仍含圈外事故。「恢復預設」會改回 {{ hotspot_radius }} 公尺與自動門檻。</p>
+          <p class="source">門檻留空時，熱圖顯示所有符合篩選的事故。單選 A1 的自動門檻為 2 件。單選 A2 或合併時，每 14 天 1 件，無條件進位，最低 4 件。若沒有達標熱點，縣市與行政區會另列半徑內至少 2 件的重複事故地點。</p>
+          <p class="source">本站用 DBSCAN 找出事故集中的區域。每群以周圍件數最高的事故座標為中心，列出範圍互不重疊的前 10 名。路名取自圈內事故地址，優先顯示重複出現的路口。</p>
+          <p class="source">尖峰時段以每兩小時分組。最近 7 天達 3 件，且高於前 8 週平均加兩個標準差時，標示「近期增加」。比較期間依資料截止日回推，資料不足時不判定。</p>
+        </section>
+        <div id="database-update">正在讀取更新紀錄…</div>
+        <h3>肇因排行</h3>
+        <p class="source">點選一項肇因，事故分布與縣市排行會只顯示符合的事故。總覽中相鄰的點會合併顯示，點進行政區可查看個別事故。再點同一項或按上方的 × 即可清除。肇因排行保留全部項目供比較。</p>
+        <p class="source">依警政署 A1、A2 資料的主要肇因研判統計，每件事故計一次。地區依事故地址歸屬，縮放地圖不影響排行。占比以所選地區及類別的全部事故為分母，長條以第一名為基準。未填、尚未發現或無法釐清肇因的案件另計為「肇因未明」。肇因研判不代表最終責任認定。</p>
+        <h3>事故點與數字圈</h3>
+        <p class="source">紅色代表 A1 死亡事故，橘色代表 A2 傷害事故。數字圈中央是事故總件數，外圈按兩類件數占比分色。占比很小時，圈頂會加一個同色小點。點數字可查看兩類各有幾件。</p>
+        <p class="source">放大地圖會逐步拆開數字圈。位置重疊或已放大到上限時，可開啟事故清單查看每一筆。</p>
+        <p class="source">縣市與行政區總數依原始地址統計。系統會比對<a href="https://data.gov.tw/dataset/95016" target="_blank" rel="noopener">高公局國道里程樁</a>、門牌及歷史事故地址。推估位置須在所屬行政區內。仍缺少座標或位置矛盾的事故只列入總數。</p>
+        <button type="button" id="location-issues" hidden aria-haspopup="dialog"></button>
+        <p class="source">警政署 A1、A2 事故紀錄，最新月份可能尚未齊全。行政界線由內政部國土測繪中心提供。</p>
+      </div>
+    </section>
+    <section id="risk-view" hidden>
+      <header class="report-title">
+        <h1 class="sr-only">全台警廣事故通報</h1>
+        <div class="filter-summary">
+          <strong id="report-scope">全台灣</strong>
+          <span id="report-applied">近 60 分鐘</span>
+          <span id="report-total"></span>
+        </div>
+        {{ filters('report', '通報篩選與回放') }}
+        <div id="report-filters" class="filter-panel">
+          <div id="report-roads" role="group" aria-label="通報篩選">
+            <select id="report-city" aria-label="通報縣市">
+              <option value="">全台灣</option>
+              {% for city in cities %}
+              <option value="{{ city }}">{{ city }}</option>
+              {% endfor %}
+            </select>
+            <select id="report-district" aria-label="通報行政區" hidden>
+              <option value="">全部行政區</option>
+            </select>
+            <select id="report-incident" aria-label="事故類型">
+              <option value="">全部事故類型</option>
+              {% for incident in incidents %}
+              <option value="{{ incident }}">{{ incident }}</option>
+              {% endfor %}
+            </select>
+            <button type="button" data-road="" aria-pressed="true">全部道路 <span>—</span></button>
+            <button type="button" data-road="local" aria-pressed="false">一般道路 <span>—</span></button>
+            <button type="button" data-road="freeway" aria-pressed="false">國道 <span>—</span></button>
+            <button type="button" data-road="unknown" aria-pressed="false" hidden>其他道路 <span>—</span></button>
+          </div>
+          <form class="report-query" id="report-query">
+            <label>開始時間 <input type="datetime-local" id="report-start" required></label>
+            <label>結束時間 <input type="datetime-local" id="report-end" required></label>
+            <button type="submit">查詢通報</button>
+            <button type="button" id="report-now" hidden>回到最新</button>
+          </form>
+          <div id="report-updates"><button type="button" id="live-refresh">更新</button></div>
+        </div>
+        {{ panel_toggle('report-list', 'report-list-panel', '清單') }}
+      </header>
+      <div class="monitor-state" id="live-state" role="status">正在讀取警廣通報…</div>
+      <div class="monitor-metrics">
+        <div><span>近 60 分鐘通報</span><strong id="live-count">—</strong></div>
+        <div id="event-metric"><span>合併後事件</span><strong id="live-events">—</strong></div>
+        <div><span>已辨識行政區</span><strong id="live-areas">—</strong></div>
+        <div><span>近 30 分鐘相鄰事件</span><strong id="live-nearby">—</strong></div>
+      </div>
+      <div class="monitor-grid">
+        <section class="panel">
+          <h2 class="sr-only">全台通報位置</h2>
+          <div class="report-stage">
+            <div id="live-map" aria-label="全台事故通報地圖"></div>
+            {{ island_picker('report-islands', '離島通報') }}
+            <div id="report-street" aria-label="Google 地圖通報位置" inert></div>
+            {{ recenter('report-center') }}
+            <div class="report-map-actions">
+              <button type="button" id="report-back" hidden>← 返回通報地圖</button>
+              <button type="button" id="report-home" aria-label="回到全台最新" title="清除篩選，回到全台最近一小時的通報">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+                  <path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>
+                </svg>
+                <span>回到全台最新</span>
+              </button>
+            </div>
+          </div>
+          <p id="report-map-status" class="status" role="status"></p>
+          <p class="source report-legend"><span>通報位置</span><span>相鄰事件</span><span class="address-key">推估位置</span><span>概略區域</span><span>數字為事件組數</span></p>
+        </section>
+        <section class="panel" id="report-list-panel">
+          <h2>最近一小時</h2>
+          <div id="live-list"></div>
+        </section>
+      </div>
+      <p class="source" id="live-time"></p>
+      <details id="report-source">
+        <summary>通報統計與說明</summary>
+        <h3>通報來源與查詢範圍</h3>
+        <p class="source">查看最新通報時，每分鐘檢查一次<a href="https://data.gov.tw/dataset/15221" target="_blank" rel="noopener">警廣即時路況</a>。警廣不定期發布，通報時間可能晚於事故發生時間。收錄全台 22 縣市，較早時段僅收錄部分縣市。通報不計入首頁 A1、A2 排行。行政界線由內政部國土測繪中心提供。</p>
+        <p class="source">查詢與回放採台灣時間，含結束分鐘，最多 24 小時。可點地圖或使用選單選取縣市及行政區。地圖、清單、警示與回放都套用所選地區、道路和事故類型。無法辨識行政區的通報只列在縣市及全台總覽。擷取中斷後可能補收到先前通報，無法保證收錄完整。</p>
+        <p class="source" id="report-coverage" hidden></p>
+        <h3>警示條件</h3>
+        <p class="source">15 分鐘內同區、道路、方向及描述相符的通報會標為疑似重複，可展開查看原文。同一縣市 1 小時內有 3 至 4 組事件時提醒，達 5 組或 30 分鐘內有不同事件相距 500 公尺以內時警示。總覽的相鄰事件可跨縣市。選定行政區後，件數及相鄰事件只計算區內通報。資料不足時暫停判定。</p>
+        <h3>地圖標示與定位</h3>
+        <p class="source">灰綠色區域有通報。橘點是警廣提供的位置，紅點是符合相鄰條件的事件。藍點依地址、路口、<a href="https://data.gov.tw/dataset/95016" target="_blank" rel="noopener">國道里程樁</a>或<a href="https://data.gov.tw/dataset/166496" target="_blank" rel="noopener">交流道</a>推估。黃色空心圈只表示所屬行政區或縣市。藍點及空心圈都不參與相鄰判定。</p>
+        <p class="source">事故類型取自警廣原文。追撞包含追尾和連環追撞。若同時提到追撞和翻覆，兩種篩選都能找到這則通報。只列車數或車種時，依原文歸類。無法辨識的通報歸入「類型未載」。</p>
+        <p class="source">清單只標示事故類型，詳細經過請看警廣原文。若原文只提供地點，就不加標籤。</p>
+        <p class="source">全台總覽按縣市分組，放大後依畫面距離合併鄰近的點。數字是事件組數。點數字只看這一組的通報、位置與統計。圈內如有相鄰事件就顯示紅色，其次為藍色推估位置。</p>
+        <p class="source">左上角的返回鍵可逐層退回，保留查詢時段和道路類別。「回到全台最新」會清除篩選，顯示最近一小時的通報。</p>
+        <p class="source">一般道路包含市區街道、省道及非國道快速道路。無法確認縣市時只列出原文。通報數不代表實際事故總數。</p>
+        <p class="source">點開缺少可靠座標的一般道路通報時，會用擷取的地名、門牌或路口向 Google 地圖查詢位置。總覽與備用定位使用<a href="https://data.gov.tw/dataset/177859" target="_blank" rel="noopener">高雄市門牌</a>、<a href="https://data.tainan.gov.tw/Resource/af44f904-2f4c-49b2-aaf8-1a64dce09bd4" target="_blank" rel="noopener">臺南市門牌</a>及全台 A1、A2 歷史地點。推估位置僅供參考。</p>
+      </details>
+      <details class="history-panel">
+        <summary>全台 A1、A2 異常案例與前八週比較</summary>
+        <p id="history-note">載入歷史資料中…</p>
+        <div id="history-bars"></div>
+        <p class="source">將每小時事故數與前 8 週同星期、同時段比較，顯示最近一次高於平均至少 3 個樣本標準差的時段。排除資料最後一天，歷史統計與警廣通報分開計算。</p>
+      </details>
+    </section>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script>
+window.ROADINSIGHT_DISTRICTS = {{ districts | tojson }};
+window.ROADINSIGHT_CONFIG = {googleEnabled: {{ google_enabled | tojson }}, googleConfigUrl: {{ url_for("google_maps_config") | tojson }}, boundaries: {{ url_for('geo', filename='taiwan-counties.geojson') | tojson }}, districtBase: {{ url_for('geo', filename='districts/') | tojson }}, districtDetailBase: {{ url_for('geo', filename='districts-detail/') | tojson }} };
+</script>
+<script src="{{ url_for('static', filename='js/google-street.js') }}"></script>
+<script src="{{ url_for('static', filename='js/region-view.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map-controls.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hotspots.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report-geocoding.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report-street.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report-replay.js') }}"></script>
+<script src="{{ url_for('static', filename='js/monitor.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+{
+  "day": "2026-11-15",
+  "city": "",
+  "events": [
+    {
+      "uid": 0,
+      "at": "05:22:00",
+      "city": "高雄市",
+      "district": "左營區",
+      "lat": 22.67723,
+      "lon": 120.293518,
+      "approx": false,
+      "road": "A2",
+      "description": "高雄市左營區城峰路 / 高雄市左營區勝利路"
+    },
+    {
+      "uid": 1,
+      "at": "05:24:00",
+      "city": "新北市",
+      "district": "新莊區",
+      "lat": 25.009483,
+      "lon": 121.48127,
+      "approx": true,
+      "road": "A2",
+      "description": "新北市新莊區新樹路370號前0.0公尺",
+      "anchor": {
+        "lat": 25.0209822,
+        "lon": 121.42759528091312,
+        "level": "district"
+      }
+    },
+    {
+      "uid": 2,
+      "at": "05:26:00",
+      "city": "桃園市",
+      "district": "龜山區",
+      "lat": 25.018798,
+      "lon": 121.408552,
+      "approx": false,
+      "road": "A2",
+      "description": "桃園市龜山區萬壽路一段與中正路口"
+    },
+    {
+      "uid": 3,
+      "at": "05:30:00",
+      "city": "桃園市",
+      "district": "觀音區",
+      "lat": 24.998555,
+      "lon": 121.166436,
+      "approx": false,
+      "road": "A2",
+      "description": "桃園市觀音區崙坪地景公園公有停車場道路"
+    },
+    {
+      "uid": 4,
+      "at": "05:30:23",
+      "city": "桃園市",
+      "district": "平鎮區",
+      "lat": 24.899189,
+      "lon": 121.210654,
+      "approx": false,
+      "road": "A2",
+      "description": "桃園市平鎮區中豐路山頂段210號前0.0公尺"
+    },
+    {
+      "uid": 5,
+      "at": "05:35:00",
+      "city": "臺中市",
+      "district": "南屯區",
+      "lat": 24.122857,
+      "lon": 120.630113,
+      "approx": false,
+      "road": "A2",
+      "description": "臺中市南屯區鎮平里黎明路一段 / 臺中市南屯區鎮平里楓平路"
+    },
+    {
+      "uid": 6,
+      "at": "05:38:00",
+      "city": "新竹市",
+      "district": "東區",
+      "lat": 24.814356,
+      "lon": 120.97676,
+      "approx": false,
+      "road": "A2",
+      "description": "新竹市東區經國路一段 民主路"
+    },
+    {
+      "uid": 7,
+      "at": "05:40:00",
+      "city": "臺中市",
+      "district": "太平區",
+      "lat": 24.127452,
+      "lon": 120.726703,
+      "approx": false,
+      "road": "A2",
+      "description": "臺中市太平區建國里正誠街299號前0.0公尺"
+    },
+    {
+      "uid": 8,
+      "at": "05:44:00",
+      "city": "桃園市",
+      "district": "八德區",
+      "lat": 24.957118,
+      "lon": 121.311957,
+      "approx": true,
+      "road": "A2",
+      "description": "桃園市八德區和平路口 / 桃園市八德區榮興路口",
+      "anchor": {
+        "lat": 24.959710649999998,
+        "lon": 121.29667914913742,
+        "level": "district"
+      }
+    },
+    {
+      "uid": 9,
+      "at": "05:44:00",
+      "city": "新北市",
+      "district": "淡水區",
+      "lat": 25.17655,
+      "lon": 121.442571,
+      "approx": false,
+      "road": "A2",
+      "description": "新北市淡水區中山北路1段 / 新北市淡水區大忠街"
+    },
+    {
+      "uid": 10,
+      "at": "05:45:00",
+      "city": "桃園市",
+      "district": "桃園區",
+      "lat": 24.988533,
+      "lon": 121.309142,
+      "approx": true,
+      "road": "A2",
+      "description": "桃園市桃園區大同路附近 / 桃園市桃園區南華街附近",
+      "anchor": {
+        "lat": 25.00797455,
+        "lon": 121.30422630260311,
+        "level": "district"
+      }
+    },
+    {
+      "uid": 11,
+      "at": "05:50:00",
+      "city": "新北市",
+      "district": "中和區",
+      "lat": 25.00939,
+      "lon": 121.481425,
+      "approx": false,
+      "road": "A2",
+      "description": "新北市中和區圓通路 / 新北市中和區錦和路"
+    },
+    {
+      "uid": 12,
+      "at": "05:50:00",
+      "city": "桃園市",
+      "district": "蘆竹區",
+      "lat": 25.036006,
+      "lon": 121.285808,
+      "approx": false,
+      "road": "A2",
+      "description": "桃園市蘆竹區中正北路前0.0公尺附近"
+    }
+  ],
+  "frames": [
+    {
+      "at": "05:22:00",
+      "burst": false,
+      "districts": 1,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:24:00",
+      "burst": false,
+      "districts": 2,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:26:00",
+      "burst": false,
+      "districts": 3,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:30:00",
+      "burst": false,
+      "districts": 4,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:30:23",
+      "burst": false,
+      "districts": 5,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:35:00",
+      "burst": false,
+      "districts": 6,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:38:00",
+      "burst": false,
+      "districts": 7,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:40:00",
+      "burst": false,
+      "districts": 8,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:44:00",
+      "burst": false,
+      "districts": 9,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:44:00",
+      "burst": false,
+      "districts": 10,
+      "alertCities": [],
+      "nearby": []
+    },
+    {
+      "at": "05:45:00",
+      "burst": true,
+      "districts": 11,
+      "alertCities": [
+        "桃園市"
+      ],
+      "nearby": []
+    },
+    {
+      "at": "05:50:00",
+      "burst": true,
+      "districts": 12,
+      "alertCities": [
+        "桃園市"
+      ],
+      "nearby": []
+    },
+    {
+      "at": "05:50:00",
+      "burst": true,
+      "districts": 13,
+      "alertCities": [
+        "桃園市"
+      ],
+      "nearby": []
+    }
+  ]
+}
